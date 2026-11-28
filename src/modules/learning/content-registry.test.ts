@@ -13,8 +13,8 @@ describe("getLearningContent", () => {
     });
   });
 
-  it("returns an empty workspace for a certification without seeded content", () => {
-    expect(getLearningContent("custom-certification")).toEqual({
+  it.each(["custom-certification", "constructor", "__proto__"])("returns an empty workspace for unseeded certification %s", (id) => {
+    expect(getLearningContent(id)).toEqual({
       labs: [],
       questions: [],
       modules: [],

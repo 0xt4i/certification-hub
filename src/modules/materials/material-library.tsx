@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Certification, LearningMaterial } from "../certifications/domain";
+import { Button, EmptyState, Icon } from "@/components/hub-ui";
 import { getMaterialMimeType, materialFileSchema, materialLinkSchema, materialTitleSchema } from "./validation";
 
 export type NewMaterialInput =
@@ -23,6 +24,7 @@ export function MaterialLibrary({ certification, materials, onAdd, onDelete }: M
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   async function addMaterial(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
@@ -66,8 +68,7 @@ export function MaterialLibrary({ certification, materials, onAdd, onDelete }: M
       setTitle("");
       setUrl("");
       setFile(null);
-      const inputElement = document.getElementById("material-file-input");
-      if (inputElement instanceof HTMLInputElement) inputElement.value = "";
+      if (fileInput.current) fileInput.current.value = "";
     } catch (error) {
       console.error("Could not save the learning material.", error);
       setFormError(error instanceof Error ? error.message : "Không thể lưu tài liệu.");
@@ -88,82 +89,50 @@ export function MaterialLibrary({ certification, materials, onAdd, onDelete }: M
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-sm font-medium text-indigo-300">{certification.vendor}</p>
-          <h2 className="mt-1 text-2xl font-bold">Thư viện tài liệu</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
-            Tài liệu được gắn với {certification.name} và lưu trong IndexedDB trên thiết bị này.
-          </p>
+    <div className="hub-section-stack">
+      <form onSubmit={(event) => void addMaterial(event)} className="hub-panel hub-form">
+        <h2>Thêm tài liệu</h2>
+        <div className="hub-actions" role="group" aria-label="Nguồn tài liệu">
+          <Button icon="upload" disabled={busy} aria-pressed={sourceType === "upload"} onClick={() => { setSourceType("upload"); setFormError(""); }}>Tải tệp lên</Button>
+          <Button disabled={busy} aria-pressed={sourceType === "link"} onClick={() => { setSourceType("link"); setFile(null); setFormError(""); }}>Thêm đường dẫn</Button>
         </div>
-        <span className="text-sm text-slate-500">{materials.length} tài liệu</span>
-      </header>
-
-      <form onSubmit={addMaterial} className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-        <div className="flex gap-2">
-          <button type="button" aria-pressed={sourceType === "upload"} onClick={() => setSourceType("upload")} className={`rounded-lg px-3 py-2 text-sm ${sourceType === "upload" ? "bg-indigo-500 text-white" : "border border-slate-700 text-slate-500"}`}>
-            Tải file lên
-          </button>
-          <button type="button" aria-pressed={sourceType === "link"} onClick={() => setSourceType("link")} className={`rounded-lg px-3 py-2 text-sm ${sourceType === "link" ? "bg-indigo-500 text-white" : "border border-slate-700 text-slate-500"}`}>
-            Thêm đường dẫn
-          </button>
-        </div>
-        <label className="block text-sm font-medium">
-          Tên tài liệu
-          <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-400" placeholder="Tên sẽ hiện trong thư viện (có thể để trống để dùng tên file)" />
+        <label>Tên tài liệu {sourceType === "upload" && <span>(không bắt buộc)</span>}
+          <input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={160} required={sourceType === "link"} placeholder={sourceType === "upload" ? "Để trống để dùng tên tệp" : "Tên hiển thị trong thư viện"}/>
         </label>
         {sourceType === "upload" ? (
-          <label className="block text-sm font-medium">
-            File PDF, Markdown hoặc TXT
-            <input id="material-file-input" type="file" accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-1 block w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-indigo-500 file:px-3 file:py-1.5 file:text-white" />
-            <span className="mt-1 block text-xs font-normal text-slate-500">Tối đa 20 MB mỗi file. Tệp chỉ nằm trong trình duyệt này; không tải lên GitHub.</span>
+          <label>Tệp PDF, Markdown hoặc TXT
+            <input ref={fileInput} type="file" required aria-describedby="material-file-hint" accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain" onChange={(event) => setFile(event.target.files?.[0] ?? null)}/>
+            <span id="material-file-hint" className="hub-form-hint">Tối đa 20 MB mỗi tệp. Tệp chỉ được lưu trong trình duyệt này.</span>
           </label>
         ) : (
-          <label className="block text-sm font-medium">
-            Đường dẫn HTTP/HTTPS
-            <input type="url" value={url} onChange={(event) => setUrl(event.target.value)} maxLength={2048} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-400" placeholder="https://..." />
+          <label>Đường dẫn HTTP/HTTPS
+            <input type="url" required value={url} onChange={(event) => setUrl(event.target.value)} maxLength={2048} placeholder="https://..."/>
           </label>
         )}
-        {formError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{formError}</p>}
-        <button type="submit" disabled={busy} className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-400 disabled:cursor-wait disabled:opacity-60">
-          {busy ? "Đang lưu…" : "Thêm tài liệu"}
-        </button>
+        {formError && <p role="alert" className="hub-alert">{formError}</p>}
+        <div><Button type="submit" variant="primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu tài liệu"}</Button></div>
       </form>
 
       {materials.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <section className="hub-panel hub-records" aria-labelledby="library-list-title">
+          <div className="hub-panel-heading"><div><h2 id="library-list-title">Tài liệu đã lưu</h2><p>{materials.length} tài liệu · {certification.name}</p></div></div>
+          <ul>
           {materials.map((material) => (
-            <article key={material.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-indigo-500/10 text-xs font-bold uppercase text-indigo-300">
-                {material.source === "link" ? "URL" : material.fileName?.split(".").pop() ?? "FILE"}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{material.title}</p>
-                <p className="mt-1 truncate text-xs text-slate-500">
-                  {material.source === "link" ? material.url : `${material.fileName} · ${formatBytes(material.size ?? 0)}`}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">{new Date(material.createdAt).toLocaleDateString()}</p>
+            <li key={material.id} id={`hub-item-${material.id}`} tabIndex={-1} className="hub-record hub-material-record">
+              <span className="hub-tile"><Icon name="materials"/></span>
+              <div className="hub-record-copy"><h3>{material.title}</h3><p>{material.source === "link" ? material.url : `${material.fileName} · ${formatBytes(material.size ?? 0)}`}</p><p><time dateTime={material.createdAt}>{new Date(material.createdAt).toLocaleDateString("vi-VN")}</time></p></div>
+              <div className="hub-actions">
+                {material.source === "link" && material.url ? <a href={material.url} target="_blank" rel="noreferrer" className="hub-button hub-button--quiet" aria-label={`Mở ${material.title} trong thẻ mới`}>Mở</a> : material.file ? <>
+                  <Button variant="quiet" onClick={() => openMaterial(material)} aria-label={`Xem ${material.title}`}>Xem</Button>
+                  <Button variant="quiet" onClick={() => downloadMaterial(material)} aria-label={`Tải ${material.title}`}>Tải</Button>
+                </> : <span className="text-xs text-muted">Thiếu dữ liệu tệp</span>}
+                <Button variant="quiet" aria-label={`Xóa ${material.title}`} onClick={() => void removeMaterial(material)}>Xóa</Button>
               </div>
-              {material.source === "link" && material.url ? (
-                <a href={material.url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/10">Mở</a>
-              ) : material.file ? (
-                <div className="flex shrink-0 gap-2">
-                  <button type="button" onClick={() => openMaterial(material)} className="rounded-md px-2 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/10">Xem</button>
-                  <button type="button" onClick={() => downloadMaterial(material)} className="rounded-md px-2 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/10">Tải</button>
-                </div>
-              ) : (
-                <span className="text-xs text-slate-500">Không có dữ liệu file</span>
-              )}
-              <button type="button" aria-label={`Xóa ${material.title}`} onClick={() => void removeMaterial(material)} className="shrink-0 rounded-md px-2 py-1 text-xs text-rose-500 hover:bg-rose-500/10">Xóa</button>
-            </article>
+            </li>
           ))}
-        </div>
-      ) : (
-        <article className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-500">
-          Chưa có tài liệu cho chứng chỉ này. Thêm file hoặc liên kết để bắt đầu.
-        </article>
-      )}
+          </ul>
+        </section>
+      ) : <EmptyState icon="materials" title="Thư viện chưa có tài liệu">Thêm một tệp hoặc liên kết để bắt đầu.</EmptyState>}
     </div>
   );
 }

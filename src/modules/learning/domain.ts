@@ -12,3 +12,7 @@ export type TheoryModule = {
   summary: string;
   lessons: TheoryLesson[];
 };
+
+export function getLessonNote(notes: Record<string, string>, lessonId: string) {
+  return Object.hasOwn(notes, lessonId) ? notes[lessonId] : "";
+}

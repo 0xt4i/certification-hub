@@ -1,0 +1,244 @@
+import { useRef, useState, useSyncExternalStore } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { z } from "zod";
+import type { Certification, ExamResult, Flashcard } from "../certifications/domain";
+import { progressPercent } from "./dashboard";
+import type { LearningProgress } from "./dashboard";
+import type { TheoryModule } from "./domain";
+import { getLessonNote } from "./domain";
+import { formatStudyDate, studyTaskInputSchema } from "./study-plan";
+import type { StudyTask } from "./study-plan";
+import { foldSearchText } from "./workspace-navigation";
+import type { NavigationTarget } from "./workspace-navigation";
+import { Button, EmptyState, Icon, ViewHeading } from "@/components/hub-ui";
+
+export function CertificationsView({ certifications, activeId, onOpen, onEdit, onToggleForm, form, formOpen }: {
+  certifications: Certification[];
+  activeId: string;
+  onOpen: (id: string) => void;
+  onEdit: (item: Certification) => void;
+  onToggleForm: () => void;
+  form: ReactNode;
+  formOpen: boolean;
+}) {
+  return <div className="hub-section-stack">
+    <ViewHeading title="Chứng chỉ" actions={<Button variant="primary" icon="plus" aria-expanded={formOpen} onClick={onToggleForm}>Thêm chứng chỉ</Button>}>
+      Quản lý không gian học tập riêng cho từng chứng chỉ.
+    </ViewHeading>
+    {form}
+    <div className="hub-panel hub-records">
+      <div className="hub-panel-heading"><div><h2>Chứng chỉ của tôi</h2><p>{certifications.length} chứng chỉ</p></div></div>
+      <ul>{certifications.map((item) => <li key={item.id} className="hub-record hub-certification-record">
+        <span className="hub-tile"><Icon name="certifications"/></span>
+        <div className="hub-record-copy"><h3>{item.name}</h3><p>{[item.vendor, item.level, item.examCode].filter(Boolean).join(" · ")}</p></div>
+        {item.id === activeId && <span className="hub-tag">Đang học</span>}
+        <div className="hub-actions">
+          {!item.isBuiltIn && <Button variant="quiet" aria-label={`Sửa ${item.name}`} onClick={() => onEdit(item)}>Sửa</Button>}
+          <Button variant="quiet" aria-label={`Mở ${item.name}`} onClick={() => onOpen(item.id)}>Mở <Icon name="arrow" size={15}/></Button>
+        </div>
+      </li>)}</ul>
+    </div>
+  </div>;
+}
+
+export function KnowledgeView({ modules, notes, onNavigate }: {
+  modules: TheoryModule[];
+  notes: Record<string, string>;
+  onNavigate: (target: NavigationTarget) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const lessons = modules.flatMap((module) => module.lessons.map((lesson) => ({ lesson, moduleTitle: module.title })));
+  const search = foldSearchText(query.trim());
+  const matches = lessons.filter(({ lesson, moduleTitle }) => !search || foldSearchText(`${lesson.title} ${moduleTitle} ${lesson.objective} ${getLessonNote(notes, lesson.id)}`).includes(search));
+  return <div className="hub-section-stack">
+    <ViewHeading title="Kho kiến thức">Tra cứu mục tiêu bài học và ghi chú của chứng chỉ đang học.</ViewHeading>
+    {lessons.length ? <section className="hub-panel hub-records" aria-label="Chỉ mục bài học">
+      <div className="hub-panel-heading"><div><h2>Bài học và ghi chú</h2><p role="status">{matches.length} bài</p></div><label className="hub-inline-search"><Icon name="search" size={16}/><input type="search" value={query} maxLength={140} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc bài học..." aria-label="Lọc bài học và ghi chú"/></label></div>
+      {matches.length ? <ul>{matches.map(({ lesson, moduleTitle }) => <li key={lesson.id} className="hub-record">
+        <span className="hub-tile"><Icon name="knowledge"/></span><div className="hub-record-copy"><h3>{lesson.title}</h3><p>{moduleTitle} · {lesson.durationMinutes} phút</p><p className="hub-note-excerpt">{notePreview(getLessonNote(notes, lesson.id), lesson.objective)}</p></div>
+        <Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} aria-label={`Mở bài học ${lesson.title}`}>Mở <Icon name="arrow" size={15}/></Button>
+      </li>)}</ul> : <EmptyState icon="search" title="Không tìm thấy bài học">Thử từ khóa khác hoặc xóa bộ lọc.</EmptyState>}
+    </section> : <EmptyState icon="knowledge" title="Kho kiến thức chưa có bài học" action={<Button onClick={() => onNavigate({ section: "theory" })}>Mở lộ trình học</Button>}>Thêm module và bài học để bắt đầu xây kho kiến thức.</EmptyState>}
+  </div>;
+}
+
+function notePreview(note: string | undefined, objective: string) {
+  const text = note?.trim() || objective;
+  return text.length > 240 ? `${text.slice(0, 240).trimEnd()}…` : text;
+}
+
+const flashcardInput = z.object({
+  front: z.string().trim().min(1, "Nhập câu hỏi cho mặt trước.").max(10_000),
+  back: z.string().trim().min(1, "Nhập câu trả lời cho mặt sau.").max(10_000),
+});
+
+export function FlashcardsView({ cards, selectedId, onSave, onDelete }: {
+  cards: Flashcard[];
+  selectedId?: string;
+  onSave: (value: z.infer<typeof flashcardInput>, previous?: Flashcard) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}) {
+  const [selected, setSelected] = useState(selectedId);
+  const [revealed, setRevealed] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Flashcard>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const current = cards.find((card) => card.id === selected) ?? cards[0];
+  const index = cards.findIndex((card) => card.id === current?.id);
+
+  function move(offset: number) {
+    setSelected(cards[index + offset]?.id);
+    setRevealed(false);
+    setConfirmDelete(false);
+  }
+
+  function openForm(card?: Flashcard) {
+    setEditing(card);
+    setError("");
+    setConfirmDelete(false);
+    setFormOpen(true);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const parsed = flashcardInput.safeParse({ front: form.get("front"), back: form.get("back") });
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Thông tin thẻ không hợp lệ."); return; }
+    setBusy(true);
+    setError("");
+    try { await onSave(parsed.data, editing); setFormOpen(false); setRevealed(false); }
+    catch { setError("Không thể lưu thẻ. Vui lòng thử lại."); }
+    finally { setBusy(false); }
+  }
+
+  async function remove() {
+    if (!current) return;
+    setBusy(true);
+    setError("");
+    try { await onDelete(current.id); setConfirmDelete(false); setRevealed(false); }
+    catch { setError("Không thể xóa thẻ. Vui lòng thử lại."); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="hub-section-stack">
+    <ViewHeading title="Flashcards" actions={<Button variant="primary" icon="plus" disabled={busy} aria-expanded={formOpen} onClick={() => formOpen ? setFormOpen(false) : openForm()}>Thêm thẻ</Button>}>
+      Ghi nhớ kiến thức bằng bộ thẻ của chứng chỉ đang học.
+    </ViewHeading>
+    {error && <p className="hub-alert" role="alert">{error}</p>}
+    {formOpen && <form key={editing?.id ?? "new"} className="hub-panel hub-form" onSubmit={(event) => void save(event)}>
+      <h2>{editing ? "Sửa thẻ" : "Thẻ mới"}</h2>
+      <label>Mặt trước<textarea name="front" rows={2} maxLength={10_000} required defaultValue={editing?.front}/></label>
+      <label>Mặt sau<textarea name="back" rows={3} maxLength={10_000} required defaultValue={editing?.back}/></label>
+      <div className="hub-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu thẻ"}</Button><Button disabled={busy} onClick={() => { setFormOpen(false); setError(""); }}>Hủy</Button></div>
+    </form>}
+    {current ? <section className="hub-panel hub-flashcard" id={`hub-item-${current.id}`} tabIndex={-1} aria-label="Thẻ đang ôn">
+      <div className="hub-panel-heading"><div><h2>Ôn thẻ</h2><p>{index + 1}/{cards.length} thẻ</p></div><Button variant="quiet" disabled={busy} onClick={() => openForm(current)}>Sửa thẻ</Button></div>
+      <div className="hub-flashcard-content"><span className="hub-tag">{revealed ? "Mặt sau" : "Mặt trước"}</span><p aria-live="polite">{revealed ? current.back : current.front}</p><Button icon="flashcards" onClick={() => setRevealed(!revealed)} aria-pressed={revealed}>{revealed ? "Xem câu hỏi" : "Hiện câu trả lời"}</Button></div>
+      <div className="hub-panel-heading"><Button disabled={index === 0 || busy} onClick={() => move(-1)}>Thẻ trước</Button><Button disabled={index === cards.length - 1 || busy} onClick={() => move(1)}>Thẻ sau</Button></div>
+      <div className="hub-actions hub-flashcard-delete">{confirmDelete ? <><span>Xóa thẻ này?</span><Button disabled={busy} onClick={() => void remove()}>Xác nhận xóa</Button><Button disabled={busy} variant="quiet" onClick={() => setConfirmDelete(false)}>Giữ thẻ</Button></> : <Button variant="quiet" disabled={busy} onClick={() => setConfirmDelete(true)}>Xóa thẻ</Button>}</div>
+    </section> : !formOpen && <EmptyState icon="flashcards" title="Chưa có thẻ ôn tập" action={<Button icon="plus" onClick={() => openForm()}>Tạo thẻ đầu tiên</Button>}>Tạo một câu hỏi ngắn và câu trả lời để tự kiểm tra kiến thức.</EmptyState>}
+  </div>;
+}
+
+export function PlannerView({ tasks, onSave }: { tasks: StudyTask[]; onSave: (tasks: StudyTask[]) => Promise<void> }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const orderedTasks = [...tasks].sort((left, right) => Number(left.done) - Number(right.done) || left.date.localeCompare(right.date));
+
+  async function save(next: StudyTask[]) {
+    setBusy(true);
+    setError("");
+    try { await onSave(next); return true; }
+    catch { setError("Không thể cập nhật kế hoạch. Vui lòng thử lại."); return false; }
+    finally { setBusy(false); }
+  }
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const parsed = studyTaskInputSchema.safeParse({ title: fields.get("title"), date: fields.get("date") });
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Kiểm tra thông tin buổi học."); return; }
+    if (await save([...tasks, { ...parsed.data, id: crypto.randomUUID(), done: false }])) form.reset();
+  }
+
+  return <div className="hub-section-stack">
+    <ViewHeading title="Kế hoạch học">Chọn ngày, đặt mục tiêu và theo dõi từng buổi học.</ViewHeading>
+    {error && <p role="alert" className="hub-alert">{error}</p>}
+    <form className="hub-panel hub-form hub-plan-form" onSubmit={(event) => void add(event)}>
+      <h2>Thêm buổi học</h2>
+      <label>Nội dung buổi học<input name="title" required maxLength={160} placeholder="Ví dụ: Ôn lại module đầu tiên"/></label>
+      <label>Ngày học<input name="date" type="date" required/></label>
+      <Button type="submit" variant="primary" disabled={busy} icon="plus">{busy ? "Đang lưu…" : "Thêm buổi học"}</Button>
+    </form>
+    {orderedTasks.length ? <section className="hub-panel hub-records" aria-labelledby="study-plan-items">
+      <div className="hub-panel-heading"><div><h2 id="study-plan-items">Lịch học</h2><p>{tasks.filter((task) => task.done).length}/{tasks.length} buổi hoàn thành</p></div></div>
+      <ul>{orderedTasks.map((task) => <li className="hub-record" key={task.id} id={`hub-item-${task.id}`} tabIndex={-1}>
+        <input type="checkbox" checked={task.done} disabled={busy} aria-label={`Hoàn thành ${task.title}`} onChange={() => void save(tasks.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))}/>
+        <div className="hub-record-copy"><h3>{task.title}</h3><p><time dateTime={task.date}>{formatStudyDate(task.date)}</time>{task.done ? " · Đã hoàn thành" : ""}</p></div>
+        <Button variant="quiet" disabled={busy} aria-label={`Xóa buổi học ${task.title}`} onClick={() => { if (window.confirm(`Xóa buổi học “${task.title}”?`)) void save(tasks.filter((item) => item.id !== task.id)); }}>Xóa</Button>
+      </li>)}</ul>
+    </section> : <EmptyState icon="planner" title="Lịch học còn trống">Thêm một buổi học để đưa mục tiêu tiếp theo lên trang tổng quan.</EmptyState>}
+  </div>;
+}
+
+export function AnalyticsView({ progress, history }: { progress: LearningProgress; history: ExamResult[] }) {
+  const metrics = [
+    { label: "Bài học", count: progress.lessons },
+    { label: "Lab", count: progress.labs },
+    { label: "Câu hỏi đã luyện", count: progress.questions },
+  ];
+  return <div className="hub-section-stack">
+    <ViewHeading title="Phân tích học tập">Theo dõi hoạt động thực tế đã lưu cho chứng chỉ đang học.</ViewHeading>
+    <div className="hub-panel hub-analytics">
+      <h2>Tiến độ theo hoạt động</h2>
+      {metrics.map(({ label, count }) => <div className="hub-analytics-meter" key={label}>
+        <div><span>{label}</span><strong>{count.total ? `${count.complete}/${count.total} · ${progressPercent(count)}%` : "Chưa có nội dung"}</strong></div>
+        {count.total > 0 && <progress aria-label={label} value={count.complete} max={count.total}/>}
+      </div>)}
+    </div>
+    {history.length ? <section className="hub-panel hub-records" aria-labelledby="history-title">
+      <div className="hub-panel-heading"><div><h2 id="history-title">Lịch sử thi mô phỏng</h2><p>{history.length} lượt thi</p></div></div>
+      <ul>{history.map((result) => <li key={result.id} className="hub-record"><span className="hub-tile"><Icon name="exam"/></span><div className="hub-record-copy"><h3><time dateTime={result.completedAt}>{new Date(result.completedAt).toLocaleString("vi-VN")}</time></h3><p>{result.correct}/{result.total} câu đúng · Kết quả mô phỏng</p></div><strong className="hub-result-value">{result.percentage}%</strong></li>)}</ul>
+    </section> : <EmptyState icon="analytics" title="Chưa có lượt thi mô phỏng">Lịch sử và điểm sẽ xuất hiện sau khi bạn nộp bài thi thử.</EmptyState>}
+  </div>;
+}
+
+const darkScheme = "(prefers-color-scheme: dark)";
+
+function subscribeToColorScheme(onChange: () => void) {
+  const media = window.matchMedia(darkScheme);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+export function SettingsView({ theme, pending, onSetTheme, onExport, onImport }: {
+  theme: "light" | "dark" | undefined;
+  pending: boolean;
+  onSetTheme: (theme: "light" | "dark") => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const prefersDark = useSyncExternalStore(subscribeToColorScheme, () => window.matchMedia(darkScheme).matches, () => false);
+  const effectiveTheme = theme ?? (prefersDark ? "dark" : "light");
+  return <div className="hub-section-stack">
+    <ViewHeading title="Cài đặt">Điều chỉnh giao diện và quản lý dữ liệu học tập trên thiết bị.</ViewHeading>
+    <section className="hub-panel hub-settings-panel" aria-labelledby="appearance-title">
+      <div><h2 id="appearance-title">Giao diện</h2><p>Chọn chế độ hiển thị cho không gian học tập.</p></div>
+      <div className="hub-actions"><Button icon="sun" aria-pressed={effectiveTheme === "light"} onClick={() => onSetTheme("light")}>Sáng</Button><Button icon="moon" aria-pressed={effectiveTheme === "dark"} onClick={() => onSetTheme("dark")}>Tối</Button></div>
+    </section>
+    <section className="hub-panel hub-settings-panel" aria-labelledby="backup-title">
+      <div><h2 id="backup-title">Sao lưu và khôi phục</h2><p>Dữ liệu đang lưu trong trình duyệt này. Tệp sao lưu có thể chứa tài liệu và ghi chú riêng tư. Khi nhập, các mục hiện có được giữ lại và tiến độ sao lưu có thể điền vào lộ trình chưa bắt đầu.</p></div>
+      <div className="hub-actions"><Button icon="download" disabled={pending} onClick={onExport}>Xuất bản sao lưu</Button><Button icon="upload" disabled={pending} onClick={() => input.current?.click()}>Nhập bản sao lưu</Button></div>
+      <input ref={input} type="file" accept=".json,application/json" hidden disabled={pending} onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) onImport(file);
+      }}/>
+      {pending && <p role="status">Đang xử lý bản sao lưu…</p>}
+    </section>
+  </div>;
+}
