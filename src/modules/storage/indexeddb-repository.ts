@@ -95,6 +95,7 @@ function mergeModules(
 
 function isUnstartedWorkspace(workspace: CertificationWorkspaceState): boolean {
   if (workspace.completedLabIds.length || workspace.completedLessonIds.length ||
+    workspace.bookmarkedQuestionIds?.length || Object.keys(workspace.questionAnnotations ?? {}).length ||
     Object.keys(workspace.practiceAnswers).length || workspace.lastExamScore !== null) return false;
 
   const defaults = getLearningContent(workspace.certificationId).modules;
@@ -317,6 +318,8 @@ export class IndexedDbCertificationRepository implements CertificationRepository
       certificationId: saaCertificationId,
       completedLabIds: [...new Set([...(progress?.completedLabIds ?? []), ...(current?.completedLabIds ?? [])])],
       practiceAnswers: { ...(progress?.practiceAnswers ?? {}), ...(current?.practiceAnswers ?? {}) },
+      bookmarkedQuestionIds: current?.bookmarkedQuestionIds,
+      questionAnnotations: current?.questionAnnotations,
       lastExamScore: current?.lastExamScore ?? progress?.lastExamScore ?? null,
       modules: mergeModules(current?.modules ?? [], theory?.modules ?? saaTheoryModules),
       completedLessonIds: [...new Set([...(theory?.completedLessonIds ?? []), ...(current?.completedLessonIds ?? [])])],

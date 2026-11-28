@@ -1,4 +1,7 @@
-import { saaCertificationId } from "../certifications/catalog";
+import { claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../certifications/catalog";
+import claudeArchitectQuestions from "./ccar-f-questions.json";
+import claudeQuestions from "./ccdv-f-questions.json";
+import { claudeQuestionTopics } from "./claude-topics";
 import type { LearningLab, PracticeQuestion } from "./saa-data";
 import { saaLabs, saaQuestions } from "./saa-data";
 import type { TheoryModule } from "./domain";
@@ -8,6 +11,13 @@ export type CertificationLearningContent = {
   labs: LearningLab[];
   questions: PracticeQuestion[];
   modules: TheoryModule[];
+  assessment?: {
+    examSize: number;
+    examSizes?: readonly number[];
+    durationSeconds: number | null;
+    shuffleOptions?: boolean;
+    studyModes?: boolean;
+  };
 };
 
 const emptyContent: CertificationLearningContent = {
@@ -21,11 +31,34 @@ const contentByCertification = new Map<string, CertificationLearningContent>([
     labs: saaLabs,
     questions: saaQuestions,
     modules: saaTheoryModules,
+    assessment: { examSize: 6, durationSeconds: 15 * 60 },
+  }],
+  [claudeDeveloperCertificationId, {
+    labs: [],
+    questions: claudeQuestions.map((question) => ({
+      ...question, domain: claudeQuestionTopics.get(question.id) ?? "CCDV-F", explanation: "",
+    })),
+    modules: [],
+    assessment: { examSize: 53, durationSeconds: null, shuffleOptions: true, studyModes: true },
+  }],
+  [claudeArchitectCertificationId, {
+    labs: [],
+    questions: claudeArchitectQuestions,
+    modules: [],
+    assessment: { examSize: 53, examSizes: [15, 30, 53, 60, 166], durationSeconds: null, shuffleOptions: true, studyModes: true },
   }],
 ]);
 
 export function getLearningContent(certificationId: string): CertificationLearningContent {
   return contentByCertification.get(certificationId) ?? emptyContent;
+}
+
+const saaLessonIds = new Set(saaTheoryModules.flatMap((module) => module.lessons.map((lesson) => lesson.id)));
+
+export function getLessonContentUrl(certificationId: string, lessonId: string): string | undefined {
+  if (certificationId === saaCertificationId && saaLessonIds.has(lessonId)) {
+    return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/learning/aws-saa-c03/${lessonId}.md`;
+  }
 }
 
 export function mergeTheoryModules(defaults: TheoryModule[], saved: TheoryModule[]): TheoryModule[] {

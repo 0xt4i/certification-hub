@@ -26,12 +26,13 @@ type DashboardProps = {
   completedLessonIds: string[];
   progress: LearningProgress;
   examQuestionCount: number;
+  examDurationSeconds: number | null;
   recommendedCount: number;
   tasks: StudyTask[];
   onNavigate: (target: NavigationTarget) => void;
 };
 
-export function Dashboard({ certification, modules, completedLessonIds, progress, examQuestionCount, recommendedCount, tasks, onNavigate }: DashboardProps) {
+export function Dashboard({ certification, modules, completedLessonIds, progress, examQuestionCount, examDurationSeconds, recommendedCount, tasks, onNavigate }: DashboardProps) {
   const allLessons = modules.flatMap((module) => module.lessons);
   const completed = new Set(completedLessonIds);
   const nextLesson = allLessons.find((lesson) => !completed.has(lesson.id));
@@ -55,7 +56,7 @@ export function Dashboard({ certification, modules, completedLessonIds, progress
         <h2 id="active-certification-title">{certification.name}</h2>
         <p>{certification.description || "Tạo bài học, thêm tài liệu và xây lộ trình riêng cho chứng chỉ này."}</p>
         <div className="hub-actions">
-          <Button variant="primary" onClick={() => onNavigate({ section: "theory", itemId: nextLesson?.id })}>{nextLesson ? "Tiếp tục học" : "Mở lộ trình"}<Icon name="arrow" size={16}/></Button>
+          <Button variant="primary" onClick={() => onNavigate(!modules.length && progress.questions.total ? { section: "practice" } : { section: "theory", itemId: nextLesson?.id })}>{nextLesson ? "Tiếp tục học" : !modules.length && progress.questions.total ? "Mở ngân hàng câu hỏi" : "Mở lộ trình"}<Icon name="arrow" size={16}/></Button>
           <Button className="hub-hero-secondary" onClick={() => onNavigate({ section: "certifications" })}>Chứng chỉ của tôi</Button>
         </div>
       </div>
@@ -106,7 +107,7 @@ export function Dashboard({ certification, modules, completedLessonIds, progress
         </section>
         <section className="hub-panel hub-side-panel" aria-labelledby="dashboard-exam-title">
           <div className="hub-side-title"><span className="hub-tile hub-tile--exam"><Icon name="exam" size={18}/></span><h2 id="dashboard-exam-title">Thi thử mô phỏng</h2></div>
-          <p>{examQuestionCount ? `${examQuestionCount} câu · 15 phút · Có giải thích sau khi nộp bài` : "Chưa có bộ câu hỏi mô phỏng cho chứng chỉ này."}</p>
+          <p>{examQuestionCount ? `${examQuestionCount} câu · ${examDurationSeconds === null ? "Không giới hạn thời gian" : `${examDurationSeconds / 60} phút`}` : "Chưa có bộ câu hỏi mô phỏng cho chứng chỉ này."}</p>
           {examQuestionCount > 0 && <Button variant="quiet" onClick={() => onNavigate({ section: "exam" })}>Mở khu vực thi thử <Icon name="arrow" size={15}/></Button>}
         </section>
       </div>

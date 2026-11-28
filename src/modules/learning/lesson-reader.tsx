@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { Certification } from "../certifications/domain";
 import type { TheoryLesson, TheoryModule } from "./domain";
 import type { LearningLab } from "./saa-data";
@@ -9,6 +10,7 @@ import { Button, Icon } from "@/components/hub-ui";
 type LessonReaderProps = {
   certification: Certification;
   lesson: TheoryLesson;
+  lessonContentUrl?: string;
   module: TheoryModule;
   modules: TheoryModule[];
   completedLessonIds: string[];
@@ -19,7 +21,49 @@ type LessonReaderProps = {
   onToggleComplete: () => void;
 };
 
-export function LessonReader({ certification, lesson, module, modules, completedLessonIds, note, labs, onNavigate, onNoteChange, onToggleComplete }: LessonReaderProps) {
+function LessonContent({ url }: { url: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; markdown: string | null }>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
+          throw new Error("Lesson unavailable");
+        }
+        const markdown = await response.text();
+        if (!markdown.trim()) throw new Error("Lesson empty");
+        if (!controller.signal.aborted) setResult({ attempt, markdown });
+      } catch {
+        if (!controller.signal.aborted) setResult({ attempt, markdown: null });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [url, attempt]);
+
+  return (
+    <section id="lesson-content" className="lesson-content" tabIndex={-1}>
+      <h2>Nội dung bài học</h2>
+      {result?.attempt !== attempt ? <p role="status">Đang tải bài học…</p> : result.markdown === null ? (
+        <div className="hub-actions">
+          <p role="status">Không tải được nội dung bài học.</p>
+          <Button onClick={() => setAttempt((current) => current + 1)}>Thử tải lại</Button>
+        </div>
+      ) : (
+        <div className="lesson-markdown">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]} components={{ h2: "h3", h3: "h4" }}>
+            {result.markdown}
+          </ReactMarkdown>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LessonReader({ certification, lesson, lessonContentUrl, module, modules, completedLessonIds, note, labs, onNavigate, onNoteChange, onToggleComplete }: LessonReaderProps) {
   const [editing, setEditing] = useState(false);
   const courseLessons = modules.flatMap((item) => item.lessons);
   const completed = new Set(completedLessonIds);
@@ -32,6 +76,7 @@ export function LessonReader({ certification, lesson, module, modules, completed
   const relatedLabs = labs.filter((lab) => lesson.relatedLabIds.includes(lab.id));
   const sections = [
     { id: "lesson-objective", title: "Mục tiêu học tập" },
+    ...(lessonContentUrl ? [{ id: "lesson-content", title: "Nội dung bài học" }] : []),
     { id: "lesson-notes", title: "Ghi chú của bạn" },
     ...(relatedLabs.length ? [{ id: "lesson-practice", title: "Thực hành liên quan" }] : []),
   ];
@@ -72,6 +117,8 @@ export function LessonReader({ certification, lesson, module, modules, completed
             <span className="hub-tile"><Icon name="knowledge" size={18}/></span>
             <div><h2>Mục tiêu học tập</h2><p>{lesson.objective || "Bài học này chưa có mục tiêu."}</p></div>
           </section>
+
+          {lessonContentUrl && <LessonContent key={lessonContentUrl} url={lessonContentUrl} />}
 
           <section id="lesson-notes" className="lesson-notes" tabIndex={-1}>
             <div className="lesson-section-heading">

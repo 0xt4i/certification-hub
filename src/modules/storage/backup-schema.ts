@@ -21,6 +21,15 @@ const workspaceSchema = z.object({
   certificationId: z.string().min(1),
   completedLabIds: z.array(z.string()),
   practiceAnswers: z.record(z.string(), z.string()),
+  bookmarkedQuestionIds: z.array(z.string().min(1)).optional(),
+  questionAnnotations: z.record(z.string(), z.object({
+    note: z.string().max(4000),
+    highlights: z.array(z.object({
+      field: z.string().min(1),
+      start: z.number().int().min(0),
+      end: z.number().int().positive(),
+    }).refine(({ start, end }) => end > start)).max(40),
+  })).optional(),
   lastExamScore: z.number().min(0).max(100).nullable(),
   modules: z.array(theoryModuleSchema),
   completedLessonIds: z.array(z.string()),
@@ -102,6 +111,14 @@ export const learningBackupSchema = z.object({
     total: z.number().int().positive(),
     percentage: z.number().min(0).max(100),
     completedAt: z.string().datetime(),
+    review: z.object({
+      questions: z.array(z.object({
+        id: z.string().min(1),
+        optionIds: z.array(z.string().min(1)).min(2),
+      })).min(1).max(200),
+      answers: z.record(z.string(), z.string()),
+      flaggedIds: z.array(z.string()),
+    }).optional(),
   })),
   settings: z.array(z.object({
     key: z.string().min(1),

@@ -20,6 +20,34 @@ describe("learning backup validation", () => {
     expect(learningBackupSchema.safeParse(emptyBackup).success).toBe(true);
   });
 
+  it("reads older workspaces and preserves question bookmarks when present", () => {
+    const workspace = {
+      certificationId: "anthropic-ccdv-f",
+      completedLabIds: [],
+      practiceAnswers: {},
+      lastExamScore: null,
+      modules: [],
+      completedLessonIds: [],
+      updatedAt: emptyBackup.exportedAt,
+    };
+    const old = { ...emptyBackup, workspaces: [workspace] };
+    expect(learningBackupSchema.parse(old).workspaces).toEqual([workspace]);
+    const bookmarked = { ...workspace, bookmarkedQuestionIds: ["20748", "20750"] };
+    expect(learningBackupSchema.parse({ ...old, workspaces: [bookmarked] }).workspaces).toEqual([bookmarked]);
+    const annotated = {
+      ...bookmarked,
+      questionAnnotations: { "20748": { note: "Ôn kỹ", highlights: [{ field: "prompt", start: 0, end: 6 }] } },
+    };
+    const exam = {
+      id: "sample-exam", certificationId: workspace.certificationId, correct: 1, total: 1, percentage: 100,
+      completedAt: emptyBackup.exportedAt,
+      review: { questions: [{ id: "20748", optionIds: ["83881", "83882"] }], answers: { "20748": "83881" }, flaggedIds: [] },
+    };
+    const parsed = learningBackupSchema.parse({ ...old, workspaces: [annotated], examResults: [exam] });
+    expect(parsed.workspaces).toEqual([annotated]);
+    expect(parsed.examResults).toEqual([exam]);
+  });
+
   it("rejects unsupported versions and unsafe material links", () => {
     expect(learningBackupSchema.safeParse({ ...emptyBackup, version: 2 }).success).toBe(false);
     const unsafeMaterial = {

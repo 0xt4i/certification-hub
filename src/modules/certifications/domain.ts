@@ -15,10 +15,19 @@ export type CertificationWorkspaceState = {
   certificationId: string;
   completedLabIds: string[];
   practiceAnswers: Record<string, string>;
+  bookmarkedQuestionIds?: string[];
+  questionAnnotations?: Record<string, QuestionAnnotation>;
   lastExamScore: number | null;
   modules: TheoryModule[];
   completedLessonIds: string[];
   updatedAt: string;
+};
+
+export type QuestionHighlight = { field: string; start: number; end: number };
+
+export type QuestionAnnotation = {
+  note: string;
+  highlights: QuestionHighlight[];
 };
 
 export type LearningNote = {
@@ -58,4 +67,9 @@ export type ExamResult = {
   total: number;
   percentage: number;
   completedAt: string;
+  review?: {
+    questions: { id: string; optionIds: string[] }[];
+    answers: Record<string, string>;
+    flaggedIds: string[];
+  };
 };

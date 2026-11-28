@@ -2,6 +2,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { z } from "zod";
 import type { Certification, ExamResult, Flashcard } from "../certifications/domain";
+import { CertificationBadge } from "../certifications/certification-badge";
 import { progressPercent } from "./dashboard";
 import type { LearningProgress } from "./dashboard";
 import type { TheoryModule } from "./domain";
@@ -29,7 +30,7 @@ export function CertificationsView({ certifications, activeId, onOpen, onEdit, o
     <div className="hub-panel hub-records">
       <div className="hub-panel-heading"><div><h2>Chứng chỉ của tôi</h2><p>{certifications.length} chứng chỉ</p></div></div>
       <ul>{certifications.map((item) => <li key={item.id} className="hub-record hub-certification-record">
-        <span className="hub-tile"><Icon name="certifications"/></span>
+        <CertificationBadge certificationId={item.id}/>
         <div className="hub-record-copy"><h3>{item.name}</h3><p>{[item.vendor, item.level, item.examCode].filter(Boolean).join(" · ")}</p></div>
         {item.id === activeId && <span className="hub-tag">Đang học</span>}
         <div className="hub-actions">

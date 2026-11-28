@@ -1,6 +1,8 @@
 import type { Certification } from "./domain";
 
 export const saaCertificationId = "aws-saa-c03";
+export const claudeDeveloperCertificationId = "anthropic-ccdv-f";
+export const claudeArchitectCertificationId = "anthropic-ccar-f";
 
 export const builtInCertifications: Certification[] = [
   {
@@ -10,6 +12,24 @@ export const builtInCertifications: Certification[] = [
     examCode: "SAA-C03",
     level: "Associate",
     description: "Bộ nội dung học tập minh họa hiện có trong Certification Hub.",
+    isBuiltIn: true,
+  },
+  {
+    id: claudeDeveloperCertificationId,
+    vendor: "Anthropic",
+    name: "Claude Certified Developer – Foundations",
+    examCode: "CCDV-F",
+    level: "Foundations",
+    description: "95 câu luyện tập tiếng Anh từ CCDV-F Practice Quiz. Ôn theo danh sách câu đánh dấu hoặc làm đề mô phỏng 53 câu.",
+    isBuiltIn: true,
+  },
+  {
+    id: claudeArchitectCertificationId,
+    vendor: "Anthropic",
+    name: "Claude Certified Architect – Foundations",
+    examCode: "CCAR-F",
+    level: "Foundations",
+    description: "166 câu hỏi theo 8 chủ đề kiến trúc Claude, kèm lời giải tiếng Việt và đề thi mô phỏng.",
     isBuiltIn: true,
   },
 ];

@@ -3,9 +3,10 @@ export type PracticeQuestion = {
   domain: string;
   origin?: "original" | "lab-derived";
   prompt: string;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; explanation?: string }[];
   correctOptionId: string;
   explanation: string;
+  summary?: string;
 };
 
 export type LearningLab = {

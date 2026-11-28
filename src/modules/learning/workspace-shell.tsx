@@ -4,6 +4,7 @@ import type { Certification } from "../certifications/domain";
 import { destinations, navigation, searchContent, settings } from "./workspace-navigation";
 import type { NavigationTarget, SearchEntry, Section } from "./workspace-navigation";
 import { Button, Icon } from "@/components/hub-ui";
+import { CertificationPicker } from "./certification-picker";
 
 const portfolioHref = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/portfolio/`;
 
@@ -83,14 +84,8 @@ export function WorkspaceShell({ certification, certifications, section, reading
         </button>
         {mobile && <Button variant="quiet" className="hub-icon-button" icon="close" aria-label="Đóng menu" onClick={() => drawer.current?.close()}/>}
       </div>
-      {certification && <div className="hub-switcher">
-        <span className="hub-switch-icon"><Icon name="certifications" size={18}/></span>
-        <div className="hub-switch-body"><span aria-hidden="true">Chứng chỉ đang học</span><strong aria-hidden="true">{certification.examCode || certification.name}</strong></div>
-        <Icon name="down" size={16}/>
-        <select aria-label="Chọn chứng chỉ" value={certification.id} onChange={(event) => navigate({ section: "overview", certificationId: event.target.value })}>
-          {certifications.map((item) => <option key={item.id} value={item.id}>{item.examCode ? `${item.examCode} · ` : ""}{item.name} ({item.vendor})</option>)}
-        </select>
-      </div>}
+      {certification && <CertificationPicker certification={certification} certifications={certifications}
+        onChoose={(certificationId) => navigate({ section: "overview", certificationId })}/>}
       <nav className="hub-navigation" aria-label="Điều hướng chính">
         {navigation.map((group) => <div key={group.label} className="hub-nav-group">
           <p>{group.label}</p>
