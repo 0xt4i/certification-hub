@@ -22,5 +22,159 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.learning-shell[data-theme="light"] {
+  color-scheme: light;
+}
+
+.learning-shell[data-theme="light"] [class*="bg-slate-50"] {
+  background-color: #f8fafc;
+}
+
+.learning-shell[data-theme="light"] [class*="bg-slate-800"],
+.learning-shell[data-theme="light"] [class*="bg-slate-950"] {
+  background-color: #f1f5f9;
+}
+
+.learning-shell[data-theme="light"] [class*="bg-slate-900"] {
+  background-color: #ffffff;
+}
+
+.learning-shell[data-theme="light"] [class*="hover:bg-slate-"]:hover {
+  background-color: #f1f5f9;
+}
+
+.learning-shell[data-theme="light"] [class*="border-slate-"] {
+  border-color: #dbe3ee;
+}
+
+.learning-shell[data-theme="light"] [class*="text-slate-100"],
+.learning-shell[data-theme="light"] [class*="text-slate-200"],
+.learning-shell[data-theme="light"] [class*="text-slate-300"],
+.learning-shell[data-theme="light"] [class*="text-slate-400"] {
+  color: #334155;
+}
+
+.learning-shell[data-theme="light"] [class*="text-slate-500"] {
+  color: #64748b;
+}
+
+.learning-shell[data-theme="light"] [class*="text-indigo-"] {
+  color: #4338ca;
+}
+
+.learning-shell[data-theme="light"] [class*="text-emerald-"] {
+  color: #047857;
+}
+
+.learning-shell[data-theme="light"] [class*="text-rose-"] {
+  color: #be123c;
+}
+
+.learning-shell[data-theme="light"] [class*="text-amber-"] {
+  color: #92400e;
+}
+
+.learning-shell[data-theme="light"] [class*="text-sky-"] {
+  color: #075985;
+}
+
+.learning-shell[data-theme="light"] input,
+.learning-shell[data-theme="light"] select,
+.learning-shell[data-theme="light"] textarea {
+  color: #0f172a;
+}
+
+.learning-shell[data-theme="light"] [class*="placeholder:text-slate-"]::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+.learning-shell[data-theme="light"] [class*="via-slate-900"] {
+  --tw-gradient-via: #eef2ff;
+}
+
+.learning-shell[data-theme="light"] [class*="to-slate-900"] {
+  --tw-gradient-to: #eef2ff;
+}
+
+.learning-shell[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e2e8f0;
+  background-color: #0b1120;
+}
+
+.learning-shell[data-theme="dark"] [class*="bg-slate-50"] {
+  background-color: #0b1120;
+}
+
+.learning-shell[data-theme="dark"] [class*="bg-slate-800"],
+.learning-shell[data-theme="dark"] [class*="bg-slate-950"] {
+  background-color: #172033;
+}
+
+.learning-shell[data-theme="dark"] [class*="bg-slate-900"] {
+  background-color: #111827;
+}
+
+.learning-shell[data-theme="dark"] [class*="bg-white"] {
+  background-color: #111827;
+}
+
+.learning-shell[data-theme="dark"] [class*="hover:bg-slate-"]:hover {
+  background-color: #1e293b;
+}
+
+.learning-shell[data-theme="dark"] [class*="border-slate-"] {
+  border-color: #334155;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-slate-100"],
+.learning-shell[data-theme="dark"] [class*="text-slate-200"],
+.learning-shell[data-theme="dark"] [class*="text-slate-300"],
+.learning-shell[data-theme="dark"] [class*="text-slate-400"],
+.learning-shell[data-theme="dark"] [class*="text-slate-900"] {
+  color: #e2e8f0;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-slate-500"] {
+  color: #94a3b8;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-indigo-"] {
+  color: #a5b4fc;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-emerald-"] {
+  color: #6ee7b7;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-rose-"] {
+  color: #fda4af;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-amber-"] {
+  color: #fcd34d;
+}
+
+.learning-shell[data-theme="dark"] [class*="text-sky-"] {
+  color: #7dd3fc;
+}
+
+.learning-shell[data-theme="dark"] input,
+.learning-shell[data-theme="dark"] select,
+.learning-shell[data-theme="dark"] textarea {
+  color: #f1f5f9;
+}
+
+.learning-shell[data-theme="dark"] [class*="placeholder:text-slate-"]::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.learning-shell :focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
 }

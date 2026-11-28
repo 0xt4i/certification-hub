@@ -1,0 +1,103 @@
+import { z } from "zod";
+import { materialFileSchema, maximumMaterialSizeBytes } from "../materials/validation";
+import { certificationRecordSchema } from "../certifications/workspace-schemas";
+
+const theoryLessonSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(160),
+  durationMinutes: z.number().int().min(5).max(240),
+  objective: z.string().max(2000),
+  relatedLabIds: z.array(z.string()),
+});
+
+const theoryModuleSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(120),
+  summary: z.string().max(240),
+  lessons: z.array(theoryLessonSchema),
+});
+
+const workspaceSchema = z.object({
+  certificationId: z.string().min(1),
+  completedLabIds: z.array(z.string()),
+  practiceAnswers: z.record(z.string(), z.string()),
+  lastExamScore: z.number().min(0).max(100).nullable(),
+  modules: z.array(theoryModuleSchema),
+  completedLessonIds: z.array(z.string()),
+  updatedAt: z.string().datetime(),
+});
+
+const materialSchema = z.object({
+  id: z.string().min(1),
+  certificationId: z.string().min(1),
+  title: z.string().trim().min(1).max(160),
+  source: z.enum(["upload", "link"]),
+  createdAt: z.string().datetime(),
+  fileName: z.string().max(255).optional(),
+  mimeType: z.string().max(120).optional(),
+  size: z.number().int().min(0).max(maximumMaterialSizeBytes).optional(),
+  url: z.string().url().max(2048).optional(),
+  fileData: z.string().max(28_000_000).regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/).optional(),
+}).superRefine((material, context) => {
+  if (material.source === "upload" && (!material.fileName || !material.mimeType || material.size === undefined || !material.fileData)) {
+    context.addIssue({ code: "custom", message: "Tệp đính kèm trong bản sao lưu bị thiếu dữ liệu." });
+  }
+  if (material.source === "upload" && material.fileName && material.mimeType && material.size !== undefined) {
+    const file = materialFileSchema.safeParse({ name: material.fileName, type: material.mimeType, size: material.size });
+    if (!file.success) context.addIssue({ code: "custom", message: "Định dạng file trong bản sao lưu không được hỗ trợ." });
+  }
+  if (material.fileData && material.size !== undefined) {
+    const padding = material.fileData.endsWith("==") ? 2 : material.fileData.endsWith("=") ? 1 : 0;
+    const decodedSize = Math.floor((material.fileData.length * 3) / 4) - padding;
+    if (decodedSize !== material.size) context.addIssue({ code: "custom", message: "Dung lượng file trong bản sao lưu không khớp." });
+  }
+  if (material.source === "link" && (!material.url || material.fileData !== undefined)) {
+    context.addIssue({ code: "custom", message: "Liên kết tài liệu trong bản sao lưu không hợp lệ." });
+  }
+  if (material.url) {
+    if (!/^https?:\/\//i.test(material.url)) {
+      context.addIssue({ code: "custom", message: "Chỉ chấp nhận liên kết HTTP hoặc HTTPS." });
+    }
+  }
+  if (material.fileData && Math.floor((material.fileData.length * 3) / 4) > maximumMaterialSizeBytes) {
+    context.addIssue({ code: "custom", message: "Tệp đính kèm vượt quá giới hạn 20 MB." });
+  }
+});
+
+export const learningBackupSchema = z.object({
+  format: z.literal("certification-hub-backup"),
+  version: z.literal(1),
+  exportedAt: z.string().datetime(),
+  certifications: z.array(certificationRecordSchema),
+  workspaces: z.array(workspaceSchema),
+  notes: z.array(z.object({
+    id: z.string().min(1),
+    certificationId: z.string().min(1),
+    lessonId: z.string().min(1),
+    content: z.string().max(50_000),
+    updatedAt: z.string().datetime(),
+  })),
+  materials: z.array(materialSchema),
+  flashcards: z.array(z.object({
+    id: z.string().min(1),
+    certificationId: z.string().min(1),
+    front: z.string().min(1).max(10_000),
+    back: z.string().min(1).max(10_000),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })),
+  examResults: z.array(z.object({
+    id: z.string().min(1),
+    certificationId: z.string().min(1),
+    correct: z.number().int().min(0),
+    total: z.number().int().positive(),
+    percentage: z.number().min(0).max(100),
+    completedAt: z.string().datetime(),
+  })),
+  settings: z.array(z.object({
+    key: z.string().min(1),
+    value: z.string(),
+  })),
+});
+
+export type ParsedLearningBackup = z.infer<typeof learningBackupSchema>;
