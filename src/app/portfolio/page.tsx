@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { Icon } from "@/components/hub-ui";
 import hubPreview from "./certification-hub.png";
 import "./portfolio.css";
@@ -16,6 +15,8 @@ const workflows = [
   { icon: "exam", title: "Luyện thi", description: "Ôn bằng flashcards, luyện câu hỏi và xem kết quả bài thi mô phỏng." },
 ] as const;
 
+const hubHref = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`;
+
 export default function PortfolioPage() {
   return (
     <div className="folio-portfolio">
@@ -25,7 +26,7 @@ export default function PortfolioPage() {
           <span className="folio-wordmark"><span className="folio-mark"><Icon name="logo" size={19}/></span>Portfolio dự án</span>
           <nav className="folio-nav" aria-label="Điều hướng portfolio">
             <a href="#du-an">Dự án</a>
-            <Link className="folio-nav-link" href="/" prefetch={false}>Mở Hub <Icon name="arrow" size={15}/></Link>
+            <a className="folio-nav-link" href={hubHref}>Mở Hub <Icon name="arrow" size={15}/></a>
           </nav>
         </div>
       </header>
@@ -37,15 +38,15 @@ export default function PortfolioPage() {
             <h1 id="portfolio-title">Không gian học <em>chứng chỉ.</em></h1>
             <p className="folio-description">Một ứng dụng để xây lộ trình, ghi chú từng bài và luyện thi theo tiến độ của bạn.</p>
             <div className="folio-actions">
-              <Link className="folio-primary" href="/" prefetch={false}>Mở Certification Hub <Icon name="arrow" size={18}/></Link>
+              <a className="folio-primary" href={hubHref}>Mở Certification Hub <Icon name="arrow" size={18}/></a>
               <a className="folio-detail-link" href="#cach-hoat-dong">Xem cách hoạt động <Icon name="down" size={15}/></a>
             </div>
           </div>
 
           <figure className="folio-figure">
-            <Link className="folio-preview-link" href="/" prefetch={false} aria-label="Mở Certification Hub từ ảnh xem trước">
+            <a className="folio-preview-link" href={hubHref} aria-label="Mở Certification Hub từ ảnh xem trước">
               <Image src={hubPreview} alt="Màn hình đọc bài IAM với mục lục, ghi chú và lộ trình chứng chỉ" unoptimized loading="eager"/>
-            </Link>
+            </a>
             <figcaption><span>Certification Hub</span><span>Giao diện đọc bài học</span></figcaption>
           </figure>
         </section>
@@ -65,7 +66,7 @@ export default function PortfolioPage() {
 
       <footer className="folio-footer">
         <span>Portfolio dự án</span>
-        <Link className="folio-nav-link" href="/" prefetch={false}>Certification Hub <Icon name="arrow" size={15}/></Link>
+        <a className="folio-nav-link" href={hubHref}>Certification Hub <Icon name="arrow" size={15}/></a>
       </footer>
     </div>
   );

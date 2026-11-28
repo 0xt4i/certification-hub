@@ -1,10 +1,11 @@
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Certification } from "../certifications/domain";
 import { destinations, navigation, searchContent, settings } from "./workspace-navigation";
 import type { NavigationTarget, SearchEntry, Section } from "./workspace-navigation";
 import { Button, Icon } from "@/components/hub-ui";
+
+const portfolioHref = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/portfolio/`;
 
 type ShellProps = {
   certification: Certification | undefined;
@@ -101,7 +102,7 @@ export function WorkspaceShell({ certification, certifications, section, reading
           <Icon name="settings" size={17}/>{settings.label}
         </button></div>
       </nav>
-      <div className="hub-sidebar-footer"><span className="hub-device-dot"/>Lưu trên thiết bị<Link href="/portfolio" prefetch={false}>Portfolio</Link></div>
+      <div className="hub-sidebar-footer"><span className="hub-device-dot"/>Lưu trên thiết bị<a href={portfolioHref}>Portfolio</a></div>
     </>;
   }
 
