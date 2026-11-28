@@ -15,6 +15,7 @@ describe("material input validation", () => {
 
   it("accepts only HTTP(S) links and non-empty titles", () => {
     expect(materialLinkSchema.safeParse("https://example.com/guide").success).toBe(true);
+    expect(materialLinkSchema.safeParse("not a URL").success).toBe(false);
     expect(materialLinkSchema.safeParse("javascript:alert(1)").success).toBe(false);
     expect(materialTitleSchema.safeParse("  Course notes  ").data).toBe("Course notes");
     expect(materialTitleSchema.safeParse(" ").success).toBe(false);

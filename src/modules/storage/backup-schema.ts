@@ -27,6 +27,13 @@ const workspaceSchema = z.object({
   updatedAt: z.string().datetime(),
 });
 
+function decodedBase64Size(value: string): number | undefined {
+  if (value.length % 4 !== 0) return undefined;
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  if (/[^A-Za-z0-9+/]/.test(value.slice(0, value.length - padding))) return undefined;
+  return (value.length / 4) * 3 - padding;
+}
+
 const materialSchema = z.object({
   id: z.string().min(1),
   certificationId: z.string().min(1),
@@ -37,7 +44,7 @@ const materialSchema = z.object({
   mimeType: z.string().max(120).optional(),
   size: z.number().int().min(0).max(maximumMaterialSizeBytes).optional(),
   url: z.string().url().max(2048).optional(),
-  fileData: z.string().max(28_000_000).regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/).optional(),
+  fileData: z.string().max(Math.ceil(maximumMaterialSizeBytes / 3) * 4).optional(),
 }).superRefine((material, context) => {
   if (material.source === "upload" && (!material.fileName || !material.mimeType || material.size === undefined || !material.fileData)) {
     context.addIssue({ code: "custom", message: "Tệp đính kèm trong bản sao lưu bị thiếu dữ liệu." });
@@ -46,10 +53,15 @@ const materialSchema = z.object({
     const file = materialFileSchema.safeParse({ name: material.fileName, type: material.mimeType, size: material.size });
     if (!file.success) context.addIssue({ code: "custom", message: "Định dạng file trong bản sao lưu không được hỗ trợ." });
   }
-  if (material.fileData && material.size !== undefined) {
-    const padding = material.fileData.endsWith("==") ? 2 : material.fileData.endsWith("=") ? 1 : 0;
-    const decodedSize = Math.floor((material.fileData.length * 3) / 4) - padding;
-    if (decodedSize !== material.size) context.addIssue({ code: "custom", message: "Dung lượng file trong bản sao lưu không khớp." });
+  if (material.fileData !== undefined) {
+    const decodedSize = decodedBase64Size(material.fileData);
+    if (decodedSize === undefined) {
+      context.addIssue({ code: "custom", path: ["fileData"], message: "Dữ liệu tệp đính kèm không hợp lệ." });
+    } else if (decodedSize > maximumMaterialSizeBytes) {
+      context.addIssue({ code: "custom", path: ["fileData"], message: "Tệp đính kèm vượt quá giới hạn 20 MB." });
+    } else if (material.size !== undefined && decodedSize !== material.size) {
+      context.addIssue({ code: "custom", path: ["size"], message: "Dung lượng file trong bản sao lưu không khớp." });
+    }
   }
   if (material.source === "link" && (!material.url || material.fileData !== undefined)) {
     context.addIssue({ code: "custom", message: "Liên kết tài liệu trong bản sao lưu không hợp lệ." });
@@ -58,9 +70,6 @@ const materialSchema = z.object({
     if (!/^https?:\/\//i.test(material.url)) {
       context.addIssue({ code: "custom", message: "Chỉ chấp nhận liên kết HTTP hoặc HTTPS." });
     }
-  }
-  if (material.fileData && Math.floor((material.fileData.length * 3) / 4) > maximumMaterialSizeBytes) {
-    context.addIssue({ code: "custom", message: "Tệp đính kèm vượt quá giới hạn 20 MB." });
   }
 });
 

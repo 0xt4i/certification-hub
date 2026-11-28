@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { learningBackupSchema } from "./backup-schema";
+import { maximumMaterialSizeBytes } from "../materials/validation";
 
 const emptyBackup = {
   format: "certification-hub-backup",
@@ -45,5 +46,21 @@ describe("learning backup validation", () => {
       fileData: "YWJj",
     };
     expect(learningBackupSchema.safeParse({ ...emptyBackup, materials: [material] }).success).toBe(true);
+  });
+
+  it("accepts an attachment at the upload limit, including base64 padding", () => {
+    const material = {
+      id: "doc-limit",
+      certificationId: "cert-1",
+      title: "Large study notes",
+      source: "upload",
+      createdAt: emptyBackup.exportedAt,
+      fileName: "notes.txt",
+      mimeType: "text/plain",
+      size: maximumMaterialSizeBytes,
+      fileData: Buffer.alloc(maximumMaterialSizeBytes).toString("base64"),
+    };
+    expect(learningBackupSchema.safeParse({ ...emptyBackup, materials: [material] }).success).toBe(true);
+    expect(learningBackupSchema.safeParse({ ...emptyBackup, materials: [{ ...material, fileData: "AA=A", size: 2 }] }).success).toBe(false);
   });
 });

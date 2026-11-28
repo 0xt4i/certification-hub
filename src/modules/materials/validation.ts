@@ -6,10 +6,7 @@ const allowedExtensions = [".pdf", ".md", ".markdown", ".txt"];
 export const materialTitleSchema = z.string().trim().min(1, "Nhập tên tài liệu.").max(160);
 
 export const materialLinkSchema = z.string().trim().url("Nhập một đường dẫn hợp lệ.").max(2048).refine(
-  (value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === "https:" || protocol === "http:";
-  },
+  (value) => /^https?:\/\//i.test(value),
   "Chỉ chấp nhận liên kết HTTP hoặc HTTPS.",
 );
 

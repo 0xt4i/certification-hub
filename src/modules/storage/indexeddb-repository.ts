@@ -9,6 +9,7 @@ import type {
   LearningNote,
 } from "../certifications/domain";
 import { saaTheoryModules } from "../learning/saa-theory";
+import { getLearningContent } from "../learning/content-registry";
 import type { CertificationRepository, LearningBackup, BackupImportResult, SettingRecord } from "./repository";
 
 const databaseName = "certification-hub";
@@ -90,6 +91,14 @@ function mergeModules(
     modules.set(theoryModule.id, { ...saved, lessons: [...lessons.values()] });
   }
   return [...modules.values()];
+}
+
+function isUnstartedWorkspace(workspace: CertificationWorkspaceState): boolean {
+  if (workspace.completedLabIds.length || workspace.completedLessonIds.length ||
+    Object.keys(workspace.practiceAnswers).length || workspace.lastExamScore !== null) return false;
+
+  const defaults = getLearningContent(workspace.certificationId).modules;
+  return workspace.modules.length === 0 || JSON.stringify(workspace.modules) === JSON.stringify(defaults);
 }
 
 export class IndexedDbCertificationRepository implements CertificationRepository {
@@ -254,6 +263,11 @@ export class IndexedDbCertificationRepository implements CertificationRepository
         if (existing === undefined) {
           await requestResult(store.add(value));
           imported += 1;
+        } else if (store.name === "workspaces" &&
+          isUnstartedWorkspace(existing) && !isUnstartedWorkspace(value as CertificationWorkspaceState)) {
+          // Older builds saved a blank workspace during initialization.
+          await requestResult(store.put(value));
+          imported += 1;
         } else {
           skipped += 1;
         }
@@ -280,6 +294,10 @@ export class IndexedDbCertificationRepository implements CertificationRepository
 
     const progressText = window.localStorage.getItem(legacyProgressKey);
     const theoryText = window.localStorage.getItem(legacyTheoryKey);
+    if (progressText === null && theoryText === null) {
+      await this.saveSetting(migrationSettingKey, "complete");
+      return;
+    }
     let progress: z.infer<typeof legacyProgressSchema> | undefined;
     let theory: z.infer<typeof legacyTheorySchema> | undefined;
 
