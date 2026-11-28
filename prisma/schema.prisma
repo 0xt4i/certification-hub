@@ -1,0 +1,768 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  locale        String   @default("en")
+  theme         String   @default("light")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  enrollments   UserCertification[]
+  labSessions   LabSession[]
+  attempts      ExamSession[]
+  credentials   Credential[]
+  connections   IntegrationConnection[]
+  settings      UserSettings?
+  studyPlans    StudyPlan[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model UserSettings {
+  id                   String @id @default(cuid())
+  userId               String @unique
+  locale               String @default("en")
+  theme                String @default("light")
+  weeklyStudyGoalHours  Float @default(5)
+  reminderPreferences  Json   @default("{}")
+  user                 User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Vendor {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  logo        String?
+  brandColor  String?
+  websiteUrl  String?
+  docsUrl     String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  certifications Certification[]
+}
+
+model Certification {
+  id                    String   @id @default(cuid())
+  vendorId              String
+  name                  String
+  shortName             String?
+  slug                  String   @unique
+  description           String?
+  level                 String?
+  category              String?
+  prerequisites         Json     @default("[]")
+  officialUrl           String?
+  officialTrainingUrl   String?
+  estimatedPreparationHours Float?
+  validityMonths        Int?
+  renewalRequirements   String?
+  status                String   @default("active")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  vendor                Vendor   @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  blueprints            ExamBlueprint[]
+  enrollments           UserCertification[]
+  topics                CertificationTopic[]
+  labs                  LabCertification[]
+  questions             QuestionCertification[]
+  @@index([vendorId])
+}
+
+model ExamBlueprint {
+  id              String   @id @default(cuid())
+  certificationId String
+  examCode        String
+  version         String
+  effectiveDate   DateTime?
+  retirementDate  DateTime?
+  durationMinutes Int
+  questionCount   Int
+  assessmentTypes Json     @default("[]")
+  scoringStrategy Json
+  officialGuideUrl String?
+  verificationStatus String @default("unverified")
+  lastVerifiedAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  certification   Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  domains         ExamDomain[]
+  labs            LabBlueprint[]
+  questions       QuestionBlueprint[]
+  sessions        ExamSession[]
+  @@unique([certificationId, examCode, version])
+  @@index([certificationId])
+}
+
+model ExamDomain {
+  id          String @id @default(cuid())
+  blueprintId String
+  name        String
+  code        String?
+  weight      Float
+  description String?
+  blueprint   ExamBlueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+  objectives  LearningObjective[]
+  questions   QuestionDomain[]
+  @@index([blueprintId])
+}
+
+model LearningObjective {
+  id          String  @id @default(cuid())
+  domainId    String
+  code        String?
+  title       String
+  description String?
+  domain      ExamDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  topics      TopicObjective[]
+  @@index([domainId])
+}
+
+model Technology {
+  id       String @id @default(cuid())
+  name     String @unique
+  slug     String @unique
+  category String?
+  labMappings LabTechnology[]
+  questionMappings QuestionTechnology[]
+}
+
+model Topic {
+  id          String @id @default(cuid())
+  name        String
+  slug        String @unique
+  description String?
+  vendorScope String?
+  createdAt   DateTime @default(now())
+  certifications CertificationTopic[]
+  objectives TopicObjective[]
+  modules     LearningModule[]
+  labs        LabTopic[]
+  questions   QuestionTopic[]
+  notes       StudyNoteTopic[]
+  flashcards  FlashcardTopic[]
+}
+
+model CertificationTopic {
+  certificationId String
+  topicId         String
+  relevance       Float   @default(1)
+  requiredDepth   String?
+  confidence      Float   @default(1)
+  reviewStatus    String  @default("pending")
+  certification   Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  topic           Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@id([certificationId, topicId])
+}
+
+model TopicObjective {
+  topicId    String
+  objectiveId String
+  relevance  Float @default(1)
+  topic      Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  objective  LearningObjective @relation(fields: [objectiveId], references: [id], onDelete: Cascade)
+  @@id([topicId, objectiveId])
+}
+
+model LearningModule {
+  id          String @id @default(cuid())
+  topicId     String
+  title       String
+  description String?
+  estimatedMinutes Int?
+  position    Int @default(0)
+  topic       Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  progress    LearningProgress[]
+  resources   LearningResource[]
+  prerequisites LearningModuleDependency[] @relation("ModulePrerequisites")
+  dependents    LearningModuleDependency[] @relation("ModuleDependents")
+}
+
+model LearningModuleDependency {
+  moduleId       String
+  prerequisiteId String
+  module         LearningModule @relation("ModulePrerequisites", fields: [moduleId], references: [id], onDelete: Cascade)
+  prerequisite   LearningModule @relation("ModuleDependents", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+  @@id([moduleId, prerequisiteId])
+}
+
+model LearningProgress {
+  id             String @id @default(cuid())
+  userId         String
+  moduleId       String
+  status         String @default("not_started")
+  percent        Float  @default(0)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  module         LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  @@unique([userId, moduleId])
+  @@index([userId])
+}
+
+model LearningResource {
+  id       String @id @default(cuid())
+  moduleId String
+  title    String
+  url      String?
+  type     String
+  source   String?
+  module   LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+}
+
+model UserCertification {
+  id             String @id @default(cuid())
+  userId         String
+  certificationId String
+  targetBlueprintId String?
+  targetExamDate DateTime?
+  status         String @default("planned")
+  priority       Int @default(0)
+  goals          String?
+  weeklyHours    Float @default(5)
+  progress       Float @default(0)
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  certification  Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  @@unique([userId, certificationId])
+  @@index([userId])
+}
+
+model Lab {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  difficulty      String
+  estimatedMinutes Int?
+  estimatedCost   Json?
+  environmentType String
+  providerId      String?
+  prerequisites   Json     @default("[]")
+  scenario        String?
+  objectives      Json     @default("[]")
+  architecture    String?
+  instructionsMd  String
+  troubleshooting String?
+  cleanupMd       String?
+  references      Json     @default("[]")
+  status          String   @default("draft")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  technologies    LabTechnology[]
+  topics          LabTopic[]
+  certifications  LabCertification[]
+  blueprints      LabBlueprint[]
+  questions       LabQuestion[]
+  versions        LabVersion[]
+  sessions        LabSession[]
+  validations     LabValidationRule[]
+}
+
+model LabVersion {
+  id        String @id @default(cuid())
+  labId     String
+  version   Int
+  content   Json
+  createdAt DateTime @default(now())
+  lab       Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  @@unique([labId, version])
+}
+
+model LabStep {
+  id       String @id @default(cuid())
+  sessionId String
+  position Int
+  status   String @default("not_started")
+  output   String?
+  session  LabSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model LabSession {
+  id          String @id @default(cuid())
+  userId      String
+  labId       String
+  status      String @default("started")
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lab         Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  steps       LabStep[]
+  validationResults LabValidationResult[]
+  @@index([userId])
+}
+
+model LabTechnology {
+  labId        String
+  technologyId String
+  lab          Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  technology   Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+  @@id([labId, technologyId])
+}
+
+model LabTopic {
+  labId         String
+  topicId       String
+  relevance     Float @default(1)
+  requiredDepth String?
+  lab           Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  topic         Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@id([labId, topicId])
+}
+
+model LabCertification {
+  labId            String
+  certificationId  String
+  relevance        Float @default(1)
+  lab              Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  certification    Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  @@id([labId, certificationId])
+}
+
+model LabBlueprint {
+  labId       String
+  blueprintId String
+  lab         Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  blueprint   ExamBlueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+  @@id([labId, blueprintId])
+}
+
+model Question {
+  id            String @id @default(cuid())
+  type          String
+  difficulty    String
+  content       String
+  options       Json @default("[]")
+  correctAnswer Json
+  explanations  Json @default("{}")
+  source        String?
+  reviewStatus  String @default("pending")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  versions      QuestionVersion[]
+  certifications QuestionCertification[]
+  blueprints    QuestionBlueprint[]
+  domains       QuestionDomain[]
+  topics        QuestionTopic[]
+  technologies  QuestionTechnology[]
+  labs          LabQuestion[]
+  attempts      QuestionAttempt[]
+  bookmarks     QuestionBookmark[]
+}
+
+model QuestionVersion {
+  id         String @id @default(cuid())
+  questionId String
+  version    Int
+  content    Json
+  createdAt  DateTime @default(now())
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@unique([questionId, version])
+}
+
+model QuestionOption {
+  id        String @id @default(cuid())
+  questionId String
+  label     String
+  content   String
+  isCorrect Boolean @default(false)
+  position  Int
+}
+
+model QuestionAttempt {
+  id         String @id @default(cuid())
+  userId     String
+  questionId String
+  answer     Json
+  isCorrect  Boolean
+  elapsedSeconds Int?
+  createdAt  DateTime @default(now())
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@index([userId, questionId])
+}
+
+model QuestionBookmark {
+  id         String @id @default(cuid())
+  userId     String
+  questionId String
+  createdAt  DateTime @default(now())
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@unique([userId, questionId])
+  @@index([userId])
+}
+
+model QuestionCertification {
+  questionId      String
+  certificationId String
+  relevance       Float @default(1)
+  question        Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  certification   Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  @@id([questionId, certificationId])
+}
+
+model QuestionBlueprint {
+  questionId  String
+  blueprintId String
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  blueprint   ExamBlueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+  @@id([questionId, blueprintId])
+}
+
+model QuestionDomain {
+  questionId String
+  domainId   String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  domain     ExamDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  @@id([questionId, domainId])
+}
+
+model QuestionTopic {
+  questionId String
+  topicId    String
+  relevance  Float @default(1)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  topic      Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@id([questionId, topicId])
+}
+
+model QuestionTechnology {
+  questionId  String
+  technologyId String
+  question    Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  technology  Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+  @@id([questionId, technologyId])
+}
+
+model LabQuestion {
+  labId      String
+  questionId String
+  lab        Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  @@id([labId, questionId])
+}
+
+model ExamTemplate {
+  id             String @id @default(cuid())
+  name           String
+  blueprintId    String
+  questionCount  Int
+  durationMinutes Int
+  configuration  Json
+}
+
+model ExamSession {
+  id             String @id @default(cuid())
+  userId         String
+  blueprintId    String
+  templateId     String?
+  status         String @default("started")
+  startedAt      DateTime @default(now())
+  submittedAt    DateTime?
+  durationSeconds Int?
+  blueprintSnapshot Json
+  questionSnapshots Json
+  score          Json?
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blueprint      ExamBlueprint @relation(fields: [blueprintId], references: [id], onDelete: Restrict)
+  answers        ExamAnswer[]
+  @@index([userId])
+}
+
+model ExamAnswer {
+  id        String @id @default(cuid())
+  sessionId String
+  questionId String
+  answer    Json
+  isCorrect Boolean?
+  markedForReview Boolean @default(false)
+  elapsedSeconds Int?
+  session   ExamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, questionId])
+}
+
+model StudyNote {
+  id        String @id @default(cuid())
+  userId    String
+  title     String
+  contentMd String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  topics    StudyNoteTopic[]
+  @@index([userId])
+}
+
+model StudyNoteTopic {
+  noteId  String
+  topicId String
+  note    StudyNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@id([noteId, topicId])
+}
+
+model Flashcard {
+  id        String @id @default(cuid())
+  userId    String
+  front     String
+  back      String
+  createdAt DateTime @default(now())
+  reviews   FlashcardReview[]
+  topics    FlashcardTopic[]
+  @@index([userId])
+}
+
+model FlashcardTopic {
+  flashcardId String
+  topicId     String
+  flashcard   Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  topic       Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@id([flashcardId, topicId])
+}
+
+model FlashcardReview {
+  id          String @id @default(cuid())
+  flashcardId String
+  quality     Int
+  reviewedAt  DateTime @default(now())
+  dueAt       DateTime
+  flashcard   Flashcard @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  @@index([flashcardId, dueAt])
+}
+
+model StudyPlan {
+  id          String @id @default(cuid())
+  userId      String
+  name        String
+  startDate   DateTime
+  targetDate  DateTime?
+  status      String @default("active")
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks       StudyTask[]
+  @@index([userId])
+}
+
+model StudyTask {
+  id        String @id @default(cuid())
+  planId    String
+  title     String
+  dueAt     DateTime?
+  completedAt DateTime?
+  status    String @default("pending")
+  plan      StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model StudySession {
+  id        String @id @default(cuid())
+  userId    String
+  startedAt DateTime
+  endedAt   DateTime?
+  minutes   Int?
+  source    String?
+  @@index([userId])
+}
+
+model Credential {
+  id             String @id @default(cuid())
+  userId         String
+  name           String
+  issuingOrganization String
+  credentialId   String?
+  issueDate      DateTime?
+  expirationDate DateTime?
+  verificationUrl String?
+  badgeUrl       String?
+  status         String @default("unverified")
+  personalNotes  String?
+  createdAt      DateTime @default(now())
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments    CredentialAttachment[]
+  renewals       RenewalRecord[]
+  @@index([userId])
+}
+
+model CredentialAttachment {
+  id           String @id @default(cuid())
+  credentialId String
+  name         String
+  objectKey    String
+  mimeType     String
+  sizeBytes    Int
+  credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+}
+
+model RenewalRecord {
+  id           String @id @default(cuid())
+  credentialId String
+  eventDate    DateTime
+  description  String?
+  credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+}
+
+model IntegrationProvider {
+  id          String @id @default(cuid())
+  key         String @unique
+  name        String
+  capabilities Json
+  configSchema Json
+  status      String @default("active")
+  connections IntegrationConnection[]
+}
+
+model IntegrationConnection {
+  id         String @id @default(cuid())
+  userId     String
+  providerId String
+  name       String
+  status     String @default("pending")
+  config     Json @default("{}")
+  encryptedCredentials String?
+  identity   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider   IntegrationProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  resourceSnapshots ResourceSnapshot[]
+  costSnapshots CostSnapshot[]
+  @@unique([userId, providerId, name])
+  @@index([userId])
+}
+
+model ResourceSnapshot {
+  id           String @id @default(cuid())
+  connectionId String
+  region       String?
+  resources    Json
+  retrievedAt  DateTime @default(now())
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  @@index([connectionId, retrievedAt])
+}
+
+model CostSnapshot {
+  id           String @id @default(cuid())
+  connectionId String
+  periodStart  DateTime
+  periodEnd    DateTime
+  amount       Json
+  retrievedAt  DateTime @default(now())
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  @@index([connectionId, periodStart])
+}
+
+model LabValidationRule {
+  id         String @id @default(cuid())
+  labId      String
+  name       String
+  type       String
+  requiredCapability String
+  operation  Json
+  lab        Lab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  results    LabValidationResult[]
+}
+
+model LabValidationResult {
+  id        String @id @default(cuid())
+  sessionId String
+  ruleId    String
+  status    String
+  message   String?
+  evidence  Json?
+  checkedAt DateTime @default(now())
+  session   LabSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rule      LabValidationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  @@index([sessionId, ruleId])
+}
+
+model AiProviderConfiguration {
+  id        String @id @default(cuid())
+  key       String @unique
+  name      String
+  provider  String
+  model     String
+  endpoint  String?
+  config    Json @default("{}")
+  status    String @default("disabled")
+}
+
+model AiGeneration {
+  id        String @id @default(cuid())
+  userId    String
+  provider  String
+  model     String
+  feature   String
+  prompt    String
+  output    Json
+  sources   Json @default("[]")
+  status    String @default("draft")
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model Notification {
+  id        String @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id        String @id @default(cuid())
+  userId    String?
+  action    String
+  entityType String
+  entityId  String?
+  metadata  Json @default("{}")
+  createdAt DateTime @default(now())
+  user      User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: certification
+      POSTGRES_USER: certification
+      POSTGRES_PASSWORD: certification
+    ports:
+      - "5432:5432"
+    volumes:
+      - certification-postgres:/var/lib/postgresql/data
+
+volumes:
+  certification-postgres:
