@@ -3,7 +3,7 @@ import claudeArchitectQuestions from "./ccar-f-questions.json";
 import claudeQuestions from "./ccdv-f-questions.json";
 import { claudeQuestionTopics } from "./claude-topics";
 import type { LearningLab, PracticeQuestion } from "./saa-data";
-import { saaLabs, saaQuestions } from "./saa-data";
+import { saaLabs } from "./saa-data";
 import type { TheoryModule } from "./domain";
 import { saaTheoryModules } from "./saa-theory";
 
@@ -29,9 +29,9 @@ const emptyContent: CertificationLearningContent = {
 const contentByCertification = new Map<string, CertificationLearningContent>([
   [saaCertificationId, {
     labs: saaLabs,
-    questions: saaQuestions,
+    questions: [],
     modules: saaTheoryModules,
-    assessment: { examSize: 6, durationSeconds: 15 * 60 },
+    assessment: { examSize: 65, durationSeconds: 130 * 60, shuffleOptions: true, studyModes: true },
   }],
   [claudeDeveloperCertificationId, {
     labs: [],

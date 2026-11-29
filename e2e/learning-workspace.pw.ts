@@ -5,6 +5,45 @@ import architectQuestions from "../src/modules/learning/ccar-f-questions.json";
 import claudeQuestions from "../src/modules/learning/ccdv-f-questions.json";
 import { saaTheoryModules } from "../src/modules/learning/saa-theory";
 
+test("SAA lab can attach a saved Markdown file and accept a new upload without losing the library copy", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await nav.getByRole("button", { name: "Thư viện tài liệu", exact: true }).click();
+  const fileName = "lab-001-kinesis-data-stream.md";
+  await page.locator('input[type="file"]').setInputFiles({
+    name: fileName, mimeType: "text/markdown", buffer: Buffer.from("## Các bước Kinesis\n\n1. [x] Xem lại đề bài"),
+  });
+  await page.getByRole("button", { name: "Lưu tài liệu" }).click();
+  await page.getByRole("button", { name: `Xem ${fileName}`, exact: true }).click();
+  let preview = page.getByRole("dialog", { name: fileName, exact: true });
+  await expect(preview.getByRole("heading", { name: "Các bước Kinesis" })).toBeVisible();
+  await preview.getByRole("button", { name: "Đóng tài liệu" }).click();
+  await nav.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  const lab = page.locator("#hub-item-kinesis-streaming");
+  await lab.getByRole("button", { name: "Chọn từ thư viện" }).click();
+  await lab.getByRole("combobox", { name: "Tài liệu trong thư viện" }).selectOption({ label: fileName });
+  await lab.getByRole("button", { name: "Gắn vào lab" }).click();
+  await expect(lab.getByRole("status")).toHaveText("Đã gắn tài liệu vào lab.");
+  await page.reload();
+  await nav.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  await lab.getByRole("button", { name: `Xem ${fileName}`, exact: true }).click();
+  preview = page.getByRole("dialog", { name: fileName, exact: true });
+  await expect(preview.getByRole("heading", { name: "Các bước Kinesis" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await lab.getByRole("button", { name: "Tải tệp cho lab" }).click();
+  await lab.locator('input[type="file"]').setInputFiles({
+    name: "lab-extra.txt", mimeType: "text/plain", buffer: Buffer.from("Nội dung kiểm tra"),
+  });
+  await lab.getByRole("button", { name: "Lưu tài liệu" }).click();
+  await expect(lab.getByRole("button", { name: "Xem lab-extra.txt", exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: `Gỡ ${fileName} khỏi lab` }).click();
+  await expect(lab.getByRole("button", { name: `Xem ${fileName}`, exact: true })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Thư viện tài liệu", exact: true }).click();
+  await expect(page.getByRole("button", { name: `Xem ${fileName}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xem lab-extra.txt", exact: true })).toBeVisible();
+});
+
 async function chooseCertification(page: Page, id: string) {
   const { examCode } = builtInCertifications.find((certification) => certification.id === id)!;
   await page.getByRole("button", { name: "Chọn chứng chỉ", exact: true }).click();
@@ -40,7 +79,7 @@ test("the certification picker loads all PNG badges and supports keyboard and mo
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
-test("the question filter fits a phone and the drawer restores keyboard focus", async ({ page }) => {
+test("the built-in SAA question bank fits a phone and the drawer restores keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Tổng quan học tập" })).toBeVisible();
@@ -56,8 +95,16 @@ test("the question filter fits a phone and the drawer restores keyboard focus", 
   await menu.click();
   await drawer.getByRole("button", { name: "Câu hỏi luyện tập" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Câu hỏi luyện tập" })).toBeFocused();
-  await expect(page.getByRole("combobox", { name: "Lọc theo module" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tất cả câu (1345)" })).toBeVisible();
+  await expect(page.locator('article[id^="hub-item-saa-"]')).toHaveCount(10);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await menu.click();
+  await drawer.getByRole("button", { name: "Thi thử", exact: true }).click();
+  await expect(page.getByText("65 câu ngẫu nhiên", { exact: true })).toBeVisible();
+  await expect(page.getByText("130 phút", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Bắt đầu bài thi thử" }).click();
+  await expect(page.locator('article[id^="exam-saa-"]')).toHaveCount(65);
 });
 
 test("a version-1 backup restores SAA progress over an older blank workspace", async ({ page }) => {

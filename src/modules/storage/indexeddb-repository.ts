@@ -159,6 +159,18 @@ export class IndexedDbCertificationRepository implements CertificationRepository
     });
   }
 
+  async setMaterialLab(id: string, certificationId: string, labId?: string, previousLabId?: string): Promise<LearningMaterial> {
+    return this.withStore("materials", "readwrite", async (store) => {
+      const material = await getRecord<LearningMaterial>(store, id);
+      if (!material || material.certificationId !== certificationId) throw new Error("Không tìm thấy tài liệu của chứng chỉ này.");
+      if (material.labId === labId) return material;
+      if (material.labId !== previousLabId) throw new Error("Liên kết đã thay đổi. Hãy tải lại trang rồi thử lại.");
+      const next = { ...material, labId };
+      await requestResult(store.put(next));
+      return next;
+    });
+  }
+
   async deleteMaterial(id: string): Promise<void> {
     await this.withStore("materials", "readwrite", async (store) => {
       await requestResult(store.delete(id));

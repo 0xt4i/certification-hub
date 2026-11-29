@@ -1,4 +1,5 @@
 import type { TheoryModule } from "../learning/domain";
+import type { QuizAnswers } from "../learning/saa-data";
 
 export type Certification = {
   id: string;
@@ -14,7 +15,7 @@ export type Certification = {
 export type CertificationWorkspaceState = {
   certificationId: string;
   completedLabIds: string[];
-  practiceAnswers: Record<string, string>;
+  practiceAnswers: QuizAnswers;
   bookmarkedQuestionIds?: string[];
   questionAnnotations?: Record<string, QuestionAnnotation>;
   lastExamScore: number | null;
@@ -41,6 +42,7 @@ export type LearningNote = {
 export type LearningMaterial = {
   id: string;
   certificationId: string;
+  labId?: string;
   title: string;
   source: "upload" | "link";
   createdAt: string;
@@ -69,7 +71,7 @@ export type ExamResult = {
   completedAt: string;
   review?: {
     questions: { id: string; optionIds: string[] }[];
-    answers: Record<string, string>;
+    answers: QuizAnswers;
     flaggedIds: string[];
   };
 };

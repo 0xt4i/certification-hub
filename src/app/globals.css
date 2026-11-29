@@ -574,7 +574,7 @@ textarea.question-input { resize: vertical; }
 #practice-module-filter { max-width: 100%; }
 .hub-exam-submit { box-shadow: 0 5px 18px #11182723; }
 
-.hub-search-dialog, .hub-drawer {
+.hub-search-dialog, .hub-drawer, .hub-material-preview {
   position: fixed;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -584,7 +584,30 @@ textarea.question-input { resize: vertical; }
   box-shadow: 0 18px 60px #02061752;
 }
 .hub-search-dialog { inset: 12vh 0 auto; margin: 0 auto; width: min(570px, calc(100% - 24px)); max-width: none; border-radius: 14px; }
-.hub-search-dialog::backdrop, .hub-drawer::backdrop { background: #101a317a; }
+.hub-search-dialog::backdrop, .hub-drawer::backdrop, .hub-material-preview::backdrop { background: #101a317a; }
+.hub-material-preview {
+  inset: 0;
+  margin: auto;
+  width: min(880px, calc(100% - 24px));
+  max-width: none;
+  max-height: 86dvh;
+  border-radius: 14px;
+}
+.hub-material-preview-frame > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.hub-material-preview-frame > header h2 { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+.hub-material-preview-body { padding: clamp(14px, 3vw, 26px); overflow-wrap: anywhere; }
+.hub-material-preview-body table { display: block; width: max-content; max-width: 100%; overflow-x: auto; }
+.hub-material-preview-body :is(th, td) { border: 1px solid var(--line); padding: 5px 8px; }
 .hub-command-field { display: flex; align-items: center; gap: 9px; padding: 10px; color: var(--dim); border-bottom: 1px solid var(--line); }
 .hub-command-field > svg { margin-left: 4px; flex: none; }
 .hub-command-field input { flex: 1; min-width: 0; padding: 7px 4px; border-radius: 5px; color: var(--ink); font-size: 15px; }

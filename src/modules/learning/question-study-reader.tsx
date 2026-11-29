@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/hub-ui";
 import type { QuestionAnnotation, QuestionHighlight } from "../certifications/domain";
-import type { PracticeQuestion } from "./saa-data";
+import { correctOptions, isAnswerCorrect, isQuestionAnswered } from "./saa-data";
+import type { PracticeQuestion, QuizAnswers } from "./saa-data";
 import { MarkedQuestionText, OptionList, QuestionExplanation } from "./question-options";
 
 const emptyAnnotation: QuestionAnnotation = { note: "", highlights: [] };
@@ -143,13 +144,13 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
 export function QuestionStudyReader({ questions, index, answers, revealedQuestionIds, onRevealChange, bookmarks, annotations, onMove, onChoose, onClear, onSave }: {
   questions: PracticeQuestion[];
   index: number;
-  answers: Record<string, string>;
+  answers: QuizAnswers;
   revealedQuestionIds: ReadonlySet<string>;
   onRevealChange: (id: string, visible: boolean) => void;
   bookmarks: { ids: string[]; onToggle: (id: string) => void };
   annotations: Record<string, QuestionAnnotation>;
   onMove: (index: number) => void;
-  onChoose: (questionId: string, optionId: string) => void;
+  onChoose: (question: PracticeQuestion, optionId: string) => void;
   onClear: (questionId: string) => void;
   onSave: (id: string, annotation: QuestionAnnotation) => void;
 }) {
@@ -174,12 +175,12 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   question: PracticeQuestion;
   questions: PracticeQuestion[];
   index: number;
-  selectedId?: string;
-  answers: Record<string, string>;
+  selectedId?: QuizAnswers[string];
+  answers: QuizAnswers;
   bookmarks: { ids: string[]; onToggle: (id: string) => void };
   annotation: QuestionAnnotation;
   onSave: (annotation: QuestionAnnotation) => void;
-  onChoose: (questionId: string, optionId: string) => void;
+  onChoose: (question: PracticeQuestion, optionId: string) => void;
   onClear: (questionId: string) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
   move: (index: number) => void;
@@ -193,9 +194,9 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   const [clipboardMessage, setClipboardMessage] = useState("");
   const reader = useRef<HTMLElement>(null);
   const marked = new Set(bookmarks.ids);
-  const answered = questions.filter(({ id }) => answers[id]).length;
-  const reviewed = questions.filter(({ id }) => revealedQuestionIds.has(id) && answers[id]);
-  const correct = reviewed.filter(({ id, correctOptionId }) => answers[id] === correctOptionId).length;
+  const answered = new Set(questions.filter((item) => isQuestionAnswered(item, answers[item.id])).map(({ id }) => id));
+  const reviewed = questions.filter(({ id }) => revealedQuestionIds.has(id) && answered.has(id));
+  const correct = reviewed.filter((item) => isAnswerCorrect(item, answers[item.id])).length;
   useEffect(() => {
     function capture() {
       const range = reader.current && readSelection(reader.current);
@@ -207,7 +208,7 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
 
   async function copyQuestion() {
     const options = question.options.map(({ id, text }, index) =>
-      `${String.fromCharCode(65 + index)}. ${text}${id === question.correctOptionId ? " (đáp án trong bộ luyện tập)" : ""}`);
+      `${String.fromCharCode(65 + index)}. ${text}${correctOptions(question).includes(id) ? " (đáp án trong bộ luyện tập)" : ""}`);
     try {
       await navigator.clipboard.writeText([
         "Giải thích câu hỏi sau bằng tiếng Việt và nêu lý do loại từng lựa chọn.",
@@ -228,13 +229,13 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
         </Button>
       </div>
       <a href="#question-study-tools" className="question-tool-jump mt-2 inline-block text-sm text-accent-ink underline">Dịch, tô sáng và ghi chú</a>
-      <h3 ref={heading} tabIndex={-1} className="mt-3 select-text text-lg font-semibold leading-relaxed" lang="en">
+      <h3 ref={heading} tabIndex={-1} className="mt-3 select-text whitespace-pre-line text-lg font-semibold leading-relaxed" lang="en">
         <MarkedQuestionText text={question.prompt} field="prompt" highlights={annotation.highlights}/>
       </h3>
-      <OptionList question={question} selected={selectedId} onSelect={(id) => onChoose(question.id, id)}
+      <OptionList question={question} selected={selectedId} onSelect={(id) => onChoose(question, id)}
         revealAnswer={reveal} highlights={annotation.highlights}/>
       {reveal && selectedId && <p role="status" className="mt-3 text-sm font-semibold">
-        {selectedId === question.correctOptionId ? "Chính xác" : "Chưa chính xác"}
+        {isAnswerCorrect(question, selectedId) ? "Chính xác" : "Chưa chính xác"}
       </p>}
       <div className="hub-actions mt-5">
         <Button disabled={index === 0} onClick={() => move(index - 1)}>Câu trước</Button>
@@ -255,11 +256,11 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
       <QuestionTools question={question} selection={selection} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
       <nav className="hub-panel question-tools" aria-label="Chuyển đến câu ôn tập">
         <h3 className="font-semibold">Danh sách câu hỏi</h3>
-        <p className="mt-1 text-sm text-muted">{answered}/{questions.length} đã trả lời{reviewed.length > 0 && ` · Đúng ${correct}/${reviewed.length} câu đã xem`}</p>
+        <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.length > 0 && ` · Đúng ${correct}/${reviewed.length} câu đã xem`}</p>
         <div className="question-map mt-3">
           {questions.map(({ id }, position) => <button type="button" key={id} aria-current={position === index ? "step" : undefined}
-            aria-label={`Câu ${position + 1}${answers[id] ? ", đã trả lời" : ""}${marked.has(id) ? ", đã đánh dấu" : ""}`}
-            data-answered={Boolean(answers[id])} onClick={() => move(position)}>{position + 1}{marked.has(id) && "★"}</button>)}
+            aria-label={`Câu ${position + 1}${answered.has(id) ? ", đã trả lời" : ""}${marked.has(id) ? ", đã đánh dấu" : ""}`}
+            data-answered={answered.has(id)} onClick={() => move(position)}>{position + 1}{marked.has(id) && "★"}</button>)}
         </div>
       </nav>
     </aside>

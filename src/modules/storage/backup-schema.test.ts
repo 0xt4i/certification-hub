@@ -74,6 +74,8 @@ describe("learning backup validation", () => {
       fileData: "YWJj",
     };
     expect(learningBackupSchema.safeParse({ ...emptyBackup, materials: [material] }).success).toBe(true);
+    const attached = { ...material, labId: "kinesis-streaming" };
+    expect(learningBackupSchema.parse({ ...emptyBackup, materials: [attached] }).materials).toEqual([attached]);
   });
 
   it("accepts an attachment at the upload limit, including base64 padding", () => {

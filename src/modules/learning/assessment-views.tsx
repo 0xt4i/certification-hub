@@ -1,22 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
-import type { Certification, ExamResult, QuestionAnnotation } from "../certifications/domain";
-import { groupLabsByModule, scoreQuestions } from "./saa-data";
-import type { LearningLab, PracticeQuestion } from "./saa-data";
+import type { Certification, ExamResult, LearningMaterial, QuestionAnnotation } from "../certifications/domain";
+import { LabMaterials } from "../materials/lab-materials";
+import type { NewMaterialInput } from "../materials/material-form";
+import { groupLabsByModule, isAnswerCorrect, isQuestionAnswered, scoreQuestions, toggleQuestionAnswer } from "./saa-data";
+import type { LearningLab, PracticeQuestion, QuizAnswers } from "./saa-data";
 import type { NavigationTarget } from "./workspace-navigation";
 import { randomizeQuestions } from "./quiz-session";
 import { Button } from "@/components/hub-ui";
 import { MarkedQuestionText, OptionList, QuestionExplanation } from "./question-options";
 import { QuestionStudyReader } from "./question-study-reader";
 
-export function LabsView({ labs, questions, completedLabIds, toggleLab, onNavigate }: {
+export function LabsView({ labs, questions, materials, completedLabIds, toggleLab, onNavigate, onUpload, onLink }: {
   labs: LearningLab[];
   questions: PracticeQuestion[];
+  materials: LearningMaterial[];
   completedLabIds: string[];
   toggleLab: (id: string) => void;
   onNavigate: (target: NavigationTarget) => void;
+  onUpload: (input: NewMaterialInput, labId: string) => Promise<void>;
+  onLink: (id: string, labId?: string, previousLabId?: string) => Promise<void>;
 }) {
   const labGroups = useMemo(() => groupLabsByModule(labs), [labs]);
+  const availableMaterials = materials.filter(({ labId }) => !labId);
   return (
   <div className="space-y-5">
     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
@@ -70,7 +76,7 @@ export function LabsView({ labs, questions, completedLabIds, toggleLab, onNaviga
             </button>
           </div>
           {lab.costNote && <p className="mt-4 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">Lưu ý chi phí: {lab.costNote}</p>}
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.9fr]">
+          <div className={`mt-5 grid gap-5 ${linkedQuestions.length ? "lg:grid-cols-[1fr_0.9fr]" : ""}`}>
             <div className="rounded-lg border border-line bg-surface-muted p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-dim">Tình huống</p>
               <p className="mt-2 text-sm leading-6 text-ink">{lab.scenario}</p>
@@ -83,7 +89,7 @@ export function LabsView({ labs, questions, completedLabIds, toggleLab, onNaviga
                 ))}
               </ol>
             </div>
-            <div className="rounded-lg border border-line bg-accent-soft p-4">
+            {linkedQuestions.length > 0 && <div className="rounded-lg border border-line bg-accent-soft p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink">Câu hỏi liên quan · {linkedQuestions.length}</p>
               <p className="mt-2 text-sm leading-6 text-muted">Hoàn thành lab xong, làm các câu hỏi này để kiểm tra bạn hiểu các quyết định kiến trúc.</p>
               <ul className="mt-3 space-y-2">
@@ -94,8 +100,12 @@ export function LabsView({ labs, questions, completedLabIds, toggleLab, onNaviga
               <button type="button" onClick={() => onNavigate({ section: "practice", itemId: linkedQuestions[0]?.id })} className="mt-4 text-sm font-medium text-accent-ink hover:text-accent-ink">
                 Sang phần câu hỏi →
               </button>
-            </div>
+            </div>}
           </div>
+          <LabMaterials title={lab.title} materials={materials.filter(({ labId }) => labId === lab.id)} availableMaterials={availableMaterials}
+            onUpload={(input) => onUpload(input, lab.id)}
+            onAttach={(id) => onLink(id, lab.id)}
+            onDetach={(id) => onLink(id, undefined, lab.id)}/>
               </article>
             );
           })}
@@ -117,10 +127,10 @@ const studyPageSize = 10;
 export function PracticeView({ labs, questions, practiceAnswers, questionModuleFilter, setQuestionModuleFilter, setPracticeAnswers, bookmarks, questionAnnotations, saveQuestionAnnotation, targetQuestionId, onNavigate }: {
   labs: LearningLab[];
   questions: PracticeQuestion[];
-  practiceAnswers: Record<string, string>;
+  practiceAnswers: QuizAnswers;
   questionModuleFilter: string;
   setQuestionModuleFilter: (value: string) => void;
-  setPracticeAnswers: Dispatch<SetStateAction<Record<string, string>>>;
+  setPracticeAnswers: Dispatch<SetStateAction<QuizAnswers>>;
   bookmarks?: { ids: string[]; onToggle: (id: string) => void };
   questionAnnotations: Record<string, QuestionAnnotation>;
   saveQuestionAnnotation: (id: string, annotation: QuestionAnnotation) => void;
@@ -129,12 +139,13 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
 }) {
   const [markedOnly, setMarkedOnly] = useState(false);
   const [shuffledQuestions, setShuffledQuestions] = useState<PracticeQuestion[]>();
-  const [reviewAnswers, setReviewAnswers] = useState<Record<string, string>>();
+  const [reviewAnswers, setReviewAnswers] = useState<QuizAnswers>();
   const [singleQuestion, setSingleQuestion] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [readerSession, setReaderSession] = useState(0);
   const [revealedQuestionIds, setRevealedQuestionIds] = useState(() => new Set<string>());
   const [topic, setTopic] = useState("");
+  const [collection, setCollection] = useState("");
   const [query, setQuery] = useState("");
   const [randomStudySize, setRandomStudySize] = useState(53);
   const [pageIndex, setPageIndex] = useState(() => Math.max(0, Math.floor(
@@ -145,9 +156,10 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   const markedQuestions = bookmarks ? questions.filter(({ id }) => markedIds.has(id)) : [];
   const studyQuestions = markedOnly ? markedQuestions : questions;
   const topics = [...new Set(questions.map(({ domain }) => domain))];
+  const collections = [...new Set(questions.flatMap((question) => question.collection ? [question.collection] : []))];
   const normalizedQuery = query.trim().toLocaleLowerCase();
   function matches(question: PracticeQuestion) {
-    return (!topic || topic === question.domain) && (!normalizedQuery ||
+    return (!topic || topic === question.domain) && (!collection || collection === question.collection) && (!normalizedQuery ||
       [question.id, question.domain, question.prompt, ...question.options.map(({ text }) => text)]
         .some((text) => text.toLocaleLowerCase().includes(normalizedQuery)));
   }
@@ -177,6 +189,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
     setReaderSession((session) => session + 1);
     setRevealedQuestionIds(new Set());
     setTopic("");
+    setCollection("");
     setQuery("");
   }
 
@@ -200,9 +213,17 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
     heading.current?.focus();
   }
 
-  function choosePracticeAnswer(questionId: string, optionId: string) {
-    setPracticeAnswers((current) => ({ ...current, [questionId]: optionId }));
-    if (reviewAnswers) setReviewAnswers({ ...reviewAnswers, [questionId]: optionId });
+  function choosePracticeAnswer(question: PracticeQuestion, optionId: string) {
+    if (reviewAnswers) {
+      const next = toggleQuestionAnswer(reviewAnswers, question, optionId);
+      setReviewAnswers(next);
+      setPracticeAnswers((current) => {
+        const saved = { ...current };
+        if (next[question.id]) saved[question.id] = next[question.id];
+        else delete saved[question.id];
+        return saved;
+      });
+    } else setPracticeAnswers((current) => toggleQuestionAnswer(current, question, optionId));
   }
 
   function setPracticeReveal(questionId: string, reveal: boolean) {
@@ -216,7 +237,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   }
 
   function clearPracticeAnswer(questionId: string) {
-    const update = (current: Record<string, string>) => {
+    const update = (current: QuizAnswers) => {
       const next = { ...current };
       delete next[questionId];
       return next;
@@ -265,7 +286,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
           }}>Làm mới buổi học</Button>
         </div>
         <details className="question-filters mt-3">
-          <summary>Bộ lọc và tìm kiếm{(topic || query.trim()) && " · Đang lọc"}</summary>
+          <summary>Bộ lọc và tìm kiếm{(topic || collection || query.trim()) && " · Đang lọc"}</summary>
           <div className="question-filter-fields">
             <div><label htmlFor="practice-topic">Chủ đề</label><select id="practice-topic" className="question-input" value={topic} onChange={(event) => {
               setTopic(event.target.value);
@@ -275,6 +296,16 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
               <option value="">Tất cả chủ đề</option>
               {topics.map((item) => <option key={item}>{item}</option>)}
             </select></div>
+            {collections.length > 0 && <div><label htmlFor="practice-collection">Bộ câu hỏi</label>
+              <select id="practice-collection" className="question-input" value={collection} onChange={(event) => {
+                setCollection(event.target.value);
+                setShuffledQuestions(undefined);
+                resetStudyPosition();
+              }}>
+                <option value="">Tất cả bộ câu hỏi</option>
+                {collections.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </div>}
             <div><label htmlFor="practice-search">Tìm câu hỏi</label><input id="practice-search" type="search" className="question-input" value={query} placeholder="Ví dụ: MCP, prompt, API"
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -310,6 +341,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
         onChoose={choosePracticeAnswer} onClear={clearPracticeAnswer} onSave={saveQuestionAnnotation}/>
     ) : visibleQuestions.length > 0 ? visibleQuestions.map((question, index) => {
       const selected = answers[question.id];
+      const correct = isAnswerCorrect(question, selected);
       const reveal = bookmarks ? revealedQuestionIds.has(question.id) : Boolean(selected);
       const highlights = questionAnnotations[question.id]?.highlights;
       const linkedLabs = labs.filter((lab) => lab.relatedQuestionIds.includes(question.id));
@@ -327,7 +359,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
               }}
             >{markedIds.has(question.id) ? "Bỏ đánh dấu" : "Đánh dấu câu"}</Button>}
           </div>
-          <h3 className="mt-3 text-base font-medium leading-7"><MarkedQuestionText text={question.prompt} field="prompt" highlights={highlights}/></h3>
+          <h3 className="mt-3 whitespace-pre-line text-base font-medium leading-7"><MarkedQuestionText text={question.prompt} field="prompt" highlights={highlights}/></h3>
           {linkedLabs.length > 0 && (
             <p className="mt-2 text-xs leading-5 text-dim">
               {linkedLabs.map((lab) => `Track ${lab.trackName} · Module ${lab.moduleCode}`).join(" | ")}
@@ -338,15 +370,15 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
           <OptionList
             question={question}
             selected={selected}
-            onSelect={(optionId) => choosePracticeAnswer(question.id, optionId)}
+            onSelect={(optionId) => choosePracticeAnswer(question, optionId)}
             revealAnswer={reveal}
             highlights={highlights}
           />
           {bookmarks && <Button variant="secondary" className="mt-3" aria-pressed={reveal}
             onClick={() => setPracticeReveal(question.id, !reveal)}>{reveal ? "Ẩn đáp án" : "Hiện đáp án"}</Button>}
           {selected && reveal && (
-            <div role="status" className={`mt-4 rounded-lg p-3 text-sm leading-6 ${selected === question.correctOptionId ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
-              <p className="font-semibold">{selected === question.correctOptionId ? "Chính xác" : "Chưa chính xác"}</p>
+            <div role="status" className={`mt-4 rounded-lg p-3 text-sm leading-6 ${correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
+              <p className="font-semibold">{correct ? "Chính xác" : "Chưa chính xác"}</p>
               {!bookmarks && question.explanation && <p className="mt-1 text-ink">{question.explanation}</p>}
               <button
                 type="button"
@@ -360,10 +392,10 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
           {bookmarks && reveal && question.explanation && <div className="mt-4"><QuestionExplanation question={question}/></div>}
         </article>
       );
-    }) : bookmarks && (topic || query.trim()) ? (
+    }) : bookmarks && (topic || collection || query.trim()) ? (
       <article className="rounded-xl border border-dashed border-line-strong p-8 text-center">
         <h3 className="font-semibold">Không tìm thấy câu phù hợp</h3>
-        <Button className="mt-4" onClick={() => { setTopic(""); setQuery(""); resetStudyPosition(); heading.current?.focus(); }}>Xóa bộ lọc</Button>
+        <Button className="mt-4" onClick={() => { setTopic(""); setCollection(""); setQuery(""); resetStudyPosition(); heading.current?.focus(); }}>Xóa bộ lọc</Button>
       </article>
     ) : markedOnly ? (
       <article className="rounded-xl border border-dashed border-line-strong p-8 text-center">
@@ -383,8 +415,9 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   );
 }
 
-export function ExamView({ activeCertification, durationSeconds, shuffleOptions, examQuestionCount, examSizes, examHistory, examStartedAt, examSubmitted, examQuestions, examAnswers, setExamAnswers, markedForReview, setMarkedForReview, startExam, submitExam, resetExam, openExamReview, questionAnnotations, onNavigate }: {
+export function ExamView({ activeCertification, canImportBank, durationSeconds, shuffleOptions, examQuestionCount, examSizes, examHistory, examStartedAt, examSubmitted, examQuestions, examAnswers, setExamAnswers, markedForReview, setMarkedForReview, startExam, submitExam, resetExam, openExamReview, questionAnnotations, onNavigate }: {
   activeCertification: Certification;
+  canImportBank: boolean;
   durationSeconds: number | null;
   shuffleOptions?: boolean;
   examQuestionCount: number;
@@ -393,8 +426,8 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
   examStartedAt: number | null;
   examSubmitted: boolean;
   examQuestions: PracticeQuestion[];
-  examAnswers: Record<string, string>;
-  setExamAnswers: Dispatch<SetStateAction<Record<string, string>>>;
+  examAnswers: QuizAnswers;
+  setExamAnswers: Dispatch<SetStateAction<QuizAnswers>>;
   markedForReview: string[];
   setMarkedForReview: Dispatch<SetStateAction<string[]>>;
   startExam: (size: number) => void;
@@ -410,14 +443,10 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
     if (examSubmitted) examHeading.current?.focus();
   }, [examSubmitted]);
   const examResult = examSubmitted ? scoreQuestions(examQuestions, examAnswers) : null;
+  const answeredExamIds = new Set(examQuestions.filter((question) => isQuestionAnswered(question, examAnswers[question.id])).map(({ id }) => id));
 
-  function toggleExamAnswer(questionId: string, optionId: string) {
-    setExamAnswers((current) => {
-      const next = { ...current };
-      if (current[questionId] === optionId) delete next[questionId];
-      else next[questionId] = optionId;
-      return next;
-    });
+  function toggleExamAnswer(question: PracticeQuestion, optionId: string) {
+    setExamAnswers((current) => toggleQuestionAnswer(current, question, optionId, true));
   }
   return (
   <div className="hub-reading-column">
@@ -425,8 +454,9 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
       examQuestionCount === 0 ? (
         <article className="rounded-2xl border border-dashed border-line-strong p-8 text-center">
           <h2 className="text-xl font-semibold">Chưa có nội dung thi thử</h2>
-          <p className="mt-2 text-sm leading-6 text-dim">Chỉ bắt đầu mô phỏng khi có câu hỏi được biên soạn cho {activeCertification.name}.</p>
-          <button type="button" onClick={() => onNavigate({ section: "materials" })} className="mt-4 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white">Thêm tài liệu</button>
+          <p className="mt-2 text-sm leading-6 text-dim">{canImportBank ? "Nhập ngân hàng câu hỏi SAA-C03 để tạo đề mô phỏng." : `Chỉ bắt đầu mô phỏng khi có câu hỏi được biên soạn cho ${activeCertification.name}.`}</p>
+          <button type="button" onClick={() => onNavigate({ section: canImportBank ? "practice" : "materials" })}
+            className="mt-4 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white">{canImportBank ? "Mở phần nhập ngân hàng" : "Thêm tài liệu"}</button>
         </article>
       ) : (
         <article className="rounded-2xl border border-line bg-surface p-6 md:p-8">
@@ -483,8 +513,8 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
         </div>
         {shuffleOptions && <nav aria-label="Chuyển đến câu thi" className="mb-5 flex flex-wrap gap-1.5 rounded-xl border border-line bg-surface p-3">
           {examQuestions.map((question, index) => <a key={question.id} href={`#exam-${question.id}`}
-            aria-label={`Câu ${index + 1}, ${examAnswers[question.id] ? "đã trả lời" : "chưa trả lời"}${markedForReview.includes(question.id) ? ", cần xem lại" : ""}`}
-            className={`grid min-h-9 min-w-9 place-items-center rounded-md border px-1 text-sm ${examAnswers[question.id] ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-muted"}`}>
+            aria-label={`Câu ${index + 1}, ${answeredExamIds.has(question.id) ? "đã trả lời" : "chưa trả lời"}${markedForReview.includes(question.id) ? ", cần xem lại" : ""}`}
+            className={`grid min-h-9 min-w-9 place-items-center rounded-md border px-1 text-sm ${answeredExamIds.has(question.id) ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-muted"}`}>
             {index + 1}{markedForReview.includes(question.id) && "★"}
           </a>)}
         </nav>}
@@ -506,11 +536,11 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
                   </button>
                 )}
               </div>
-              <h3 className="mt-3 text-sm font-medium leading-6"><MarkedQuestionText text={question.prompt} field="prompt" highlights={annotation?.highlights}/></h3>
+              <h3 className="mt-3 whitespace-pre-line text-sm font-medium leading-6"><MarkedQuestionText text={question.prompt} field="prompt" highlights={annotation?.highlights}/></h3>
               <OptionList
                 question={question}
                 selected={selected}
-                onSelect={(optionId) => toggleExamAnswer(question.id, optionId)}
+                onSelect={(optionId) => toggleExamAnswer(question, optionId)}
                 revealAnswer={examSubmitted}
                 highlights={annotation?.highlights}
               />
@@ -524,7 +554,7 @@ export function ExamView({ activeCertification, durationSeconds, shuffleOptions,
         })}
         {!examSubmitted ? (
           <div className="hub-exam-submit sticky bottom-4 flex items-center justify-between rounded-xl border border-line-strong bg-surface-muted p-3 shadow-xl backdrop-blur">
-            <p className="text-xs text-muted">Đã trả lời {Object.keys(examAnswers).length}/{examQuestions.length} câu</p>
+            <p className="text-xs text-muted">Đã trả lời {answeredExamIds.size}/{examQuestions.length} câu</p>
             <button type="button" onClick={submitExam} className="rounded-lg bg-action px-4 py-2.5 text-sm font-semibold text-white hover:bg-action-hover">
               Nộp bài
             </button>

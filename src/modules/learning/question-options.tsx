@@ -1,9 +1,15 @@
 import type { QuestionHighlight } from "../certifications/domain";
-import type { PracticeQuestion } from "./saa-data";
+import { answerOptions, correctOptions } from "./saa-data";
+import type { PracticeQuestion, QuizAnswers } from "./saa-data";
 
 export function QuestionExplanation({ question }: { question: PracticeQuestion }) {
   return <div className="space-y-3 text-sm leading-6 text-ink">
     <p>{question.explanation}</p>
+    {!!question.explanationImages?.length && <ul className="hub-actions">
+      {question.explanationImages.map((url, index) => <li key={url}>
+        <a href={url} target="_blank" rel="noreferrer" className="text-accent-ink underline">Hình minh họa {index + 1}</a>
+      </li>)}
+    </ul>}
     {question.summary && <p><strong className="font-semibold">Tóm tắt</strong><br/>{question.summary}</p>}
     {question.options.some(({ explanation }) => explanation) && <div>
       <p className="font-semibold">Giải thích từng lựa chọn</p>
@@ -39,16 +45,19 @@ export function OptionList({
   highlights,
 }: {
   question: PracticeQuestion;
-  selected?: string;
+  selected?: QuizAnswers[string];
   onSelect: (optionId: string) => void;
   revealAnswer: boolean;
   highlights?: QuestionHighlight[];
 }) {
+  const correct = correctOptions(question);
+  const chosen = answerOptions(selected);
   return (
     <div className="mt-4 grid gap-2">
+      {correct.length > 1 && <p className="text-sm font-semibold text-muted">Chọn {correct.length} đáp án</p>}
       {question.options.map((option, index) => {
-        const isCorrect = option.id === question.correctOptionId;
-        const isSelected = selected === option.id;
+        const isCorrect = correct.includes(option.id);
+        const isSelected = chosen.includes(option.id);
         const color = revealAnswer && isCorrect
           ? "border-success-line bg-success-soft"
           : revealAnswer && isSelected
@@ -61,7 +70,7 @@ export function OptionList({
           <button
             key={option.id}
             type="button"
-            disabled={revealAnswer}
+            disabled={revealAnswer || (correct.length > 1 && chosen.length >= correct.length && !isSelected)}
             aria-pressed={isSelected}
             onClick={(event) => {
               const selection = highlights && window.getSelection();

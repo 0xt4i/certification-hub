@@ -17,10 +17,12 @@ const theoryModuleSchema = z.object({
   lessons: z.array(theoryLessonSchema),
 });
 
+const quizAnswersSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()).min(1).max(7)]));
+
 const workspaceSchema = z.object({
   certificationId: z.string().min(1),
   completedLabIds: z.array(z.string()),
-  practiceAnswers: z.record(z.string(), z.string()),
+  practiceAnswers: quizAnswersSchema,
   bookmarkedQuestionIds: z.array(z.string().min(1)).optional(),
   questionAnnotations: z.record(z.string(), z.object({
     note: z.string().max(4000),
@@ -46,6 +48,7 @@ function decodedBase64Size(value: string): number | undefined {
 const materialSchema = z.object({
   id: z.string().min(1),
   certificationId: z.string().min(1),
+  labId: z.string().min(1).max(160).optional(),
   title: z.string().trim().min(1).max(160),
   source: z.enum(["upload", "link"]),
   createdAt: z.string().datetime(),
@@ -116,7 +119,7 @@ export const learningBackupSchema = z.object({
         id: z.string().min(1),
         optionIds: z.array(z.string().min(1)).min(2),
       })).min(1).max(200),
-      answers: z.record(z.string(), z.string()),
+      answers: quizAnswersSchema,
       flaggedIds: z.array(z.string()),
     }).optional(),
   })),

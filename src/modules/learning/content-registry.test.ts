@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 import { claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../certifications/catalog";
 import { getLearningContent } from "./content-registry";
 import { randomizeQuestions, restoreExamQuestions } from "./quiz-session";
-import { saaLabs, saaQuestions, scoreQuestions } from "./saa-data";
+import { saaLabs, scoreQuestions } from "./saa-data";
 import { saaTheoryModules } from "./saa-theory";
 
 describe("getLearningContent", () => {
-  it("returns the existing SAA learning content", () => {
+  it("returns SAA labs, lessons and assessment settings for the separately loaded question bank", () => {
     expect(getLearningContent(saaCertificationId)).toEqual({
       labs: saaLabs,
-      questions: saaQuestions,
+      questions: [],
       modules: saaTheoryModules,
-      assessment: { examSize: 6, durationSeconds: 900 },
+      assessment: { examSize: 65, durationSeconds: 7800, shuffleOptions: true, studyModes: true },
     });
   });
 

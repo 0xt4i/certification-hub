@@ -1,8 +1,11 @@
 import type { Certification, Flashcard, LearningMaterial } from "../certifications/domain";
+import { saaCertificationId } from "../certifications/catalog";
 import { certificationRepository } from "../storage/indexeddb-repository";
 import { getLearningContent, mergeTheoryModules } from "./content-registry";
 import type { CertificationLearningContent } from "./content-registry";
 import { getLessonNote } from "./domain";
+import { combineSaaBanks, loadBuiltInSaaBank } from "./saa-question-bank";
+import { readSavedSaaBank, saaBankSetting } from "./saa-question-import";
 import { parseStudyPlan, studyPlanKey } from "./study-plan";
 import type { StudyTask } from "./study-plan";
 import type { SearchEntry } from "./workspace-navigation";
@@ -36,18 +39,21 @@ export function buildContentSearchEntries(source: SearchSource, certification?: 
 export async function readCertificationSearchEntries(certifications: Certification[]) {
   const records = await Promise.allSettled(certifications.map(async (certification) => {
     const { id } = certification;
-    const [state, notes, materials, flashcards, savedPlan] = await Promise.all([
+    const [state, notes, materials, flashcards, savedPlan, builtInBank, importedBank] = await Promise.all([
       certificationRepository.getWorkspaceState(id), certificationRepository.listNotes(id),
       certificationRepository.listMaterials(id), certificationRepository.listFlashcards(id),
       certificationRepository.getSetting(studyPlanKey(id)),
+      id === saaCertificationId ? loadBuiltInSaaBank().catch(() => null) : undefined,
+      id === saaCertificationId ? certificationRepository.getSetting(saaBankSetting).then(readSavedSaaBank).catch(() => null) : undefined,
     ]);
     const content = getLearningContent(id);
     let tasks: StudyTask[] = [];
-    let incomplete = false;
+    let incomplete = builtInBank === null || importedBank === null;
     try { tasks = parseStudyPlan(savedPlan); }
     catch { incomplete = true; }
     const entries = buildContentSearchEntries({
       ...content,
+      questions: id === saaCertificationId ? combineSaaBanks(builtInBank ?? [], importedBank ?? []) : content.questions,
       modules: mergeTheoryModules(content.modules, state?.modules ?? []),
       notes: Object.fromEntries(notes.map((note) => [note.lessonId, note.content])),
       materials,

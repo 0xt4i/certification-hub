@@ -44,6 +44,7 @@ export interface CertificationRepository {
   saveNote(note: LearningNote): Promise<void>;
   listMaterials(certificationId: string): Promise<LearningMaterial[]>;
   saveMaterial(material: LearningMaterial): Promise<void>;
+  setMaterialLab(id: string, certificationId: string, labId?: string, previousLabId?: string): Promise<LearningMaterial>;
   deleteMaterial(id: string): Promise<void>;
   listFlashcards(certificationId: string): Promise<Flashcard[]>;
   saveFlashcard(flashcard: Flashcard): Promise<void>;
