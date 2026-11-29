@@ -655,7 +655,9 @@ test("Claude keeps an answered question hidden when returning to it during revie
   await chooseCertification(page, claudeDeveloperCertificationId);
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
   await page.getByRole("button", { name: "Đọc từng câu" }).click();
-  const choice = page.getByRole("button").filter({ hasText: claudeQuestions[0].options[0].translationVi });
+  const first = claudeQuestions[0];
+  const choice = page.getByRole("button").filter({ hasText: first.options.find(({ id }) => id === first.correctOptionId)!.translationVi });
+  const questionMap = page.getByRole("navigation", { name: "Chuyển đến câu ôn tập" });
   const correctAnswer = page.getByText("Đáp án đúng", { exact: true });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
@@ -664,11 +666,16 @@ test("Claude keeps an answered question hidden when returning to it during revie
   await expect(page.getByRole("navigation", { name: "Chuyển đến câu ôn tập" })).toContainText("1/95 đã trả lời");
   await page.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
   await expect(correctAnswer).toBeVisible();
+  await expect(questionMap.getByRole("button", { name: /^Câu 1, đúng/ })).toHaveAttribute("data-result", "correct");
   await page.getByRole("button", { name: "Ẩn đáp án", exact: true }).click();
   await expect(correctAnswer).toHaveCount(0);
+  await expect(questionMap.getByRole("button", { name: /^Câu 1, đã trả lời/ })).not.toHaveAttribute("data-result", /./);
   await page.getByRole("button", { name: "Câu tiếp", exact: true }).click();
+  const second = claudeQuestions[1];
+  await page.getByRole("button").filter({ hasText: second.options.find(({ id }) => id !== second.correctOptionId)!.translationVi }).click();
   await page.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
   await expect(correctAnswer).toBeVisible();
+  await expect(questionMap.getByRole("button", { name: /^Câu 2, sai/ })).toHaveAttribute("data-result", "incorrect");
   await page.getByRole("button", { name: "Câu trước", exact: true }).click();
   await expect(correctAnswer).toHaveCount(0);
   await expect(choice).toHaveAttribute("aria-pressed", "true");

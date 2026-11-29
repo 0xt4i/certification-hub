@@ -202,8 +202,9 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   const reader = useRef<HTMLElement>(null);
   const marked = new Set(bookmarks.ids);
   const answered = new Set(questions.filter((item) => isQuestionAnswered(item, answers[item.id])).map(({ id }) => id));
-  const reviewed = questions.filter(({ id }) => revealedQuestionIds.has(id) && answered.has(id));
-  const correct = reviewed.filter((item) => isAnswerCorrect(item, answers[item.id])).length;
+  const reviewed = new Map(questions.filter(({ id }) => revealedQuestionIds.has(id) && answered.has(id))
+    .map((item) => [item.id, isAnswerCorrect(item, answers[item.id])] as const));
+  const correct = [...reviewed.values()].filter(Boolean).length;
   useEffect(() => {
     function capture() {
       const range = reader.current && readSelection(reader.current);
@@ -266,11 +267,16 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
       <QuestionTools question={question} selection={selection?.preference === questionLanguage ? selection.range : undefined} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
       <nav className="hub-panel question-tools" aria-label="Chuyển đến câu ôn tập">
         <h3 className="font-semibold">Danh sách câu hỏi</h3>
-        <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.length > 0 && ` · Đúng ${correct}/${reviewed.length} câu đã xem`}</p>
+        <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.size > 0 && ` · Đúng ${correct}/${reviewed.size} câu đã xem`}</p>
         <div className="question-map mt-3">
-          {questions.map(({ id }, position) => <button type="button" key={id} aria-current={position === index ? "step" : undefined}
-            aria-label={`Câu ${position + 1}${answered.has(id) ? ", đã trả lời" : ""}${marked.has(id) ? ", đã đánh dấu" : ""}`}
-            data-answered={answered.has(id)} onClick={() => move(position)}>{position + 1}{marked.has(id) && "★"}</button>)}
+          {questions.map(({ id }, position) => {
+            const result = reviewed.get(id);
+            const status = result === true ? ", đúng" : result === false ? ", sai" : answered.has(id) ? ", đã trả lời" : "";
+            return <button type="button" key={id} aria-current={position === index ? "step" : undefined}
+              aria-label={`Câu ${position + 1}${status}${marked.has(id) ? ", đã đánh dấu" : ""}`}
+              data-result={result === undefined ? undefined : result ? "correct" : "incorrect"}
+              data-answered={answered.has(id)} onClick={() => move(position)}>{position + 1}{marked.has(id) && "★"}</button>;
+          })}
         </div>
       </nav>
     </aside>

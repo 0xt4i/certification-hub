@@ -573,6 +573,9 @@ textarea.question-input { resize: vertical; }
 .question-map button[data-answered="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .question-map button[aria-current="step"] { background: var(--action); color: white; font-weight: 700; }
 .question-map button:hover { border-color: var(--accent); }
+.question-map button[data-result="correct"] { background: var(--success-soft); color: var(--success); border-color: var(--success-line); }
+.question-map button[data-result="incorrect"] { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
+.question-map button[aria-current="step"][data-result] { box-shadow: inset 0 0 0 1px currentColor; }
 @media (min-width: 1050px) {
   .question-study-layout { grid-template-columns: minmax(0, 1fr) minmax(275px, .45fr); }
   .question-tool-jump { display: none; }
