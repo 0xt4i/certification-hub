@@ -52,7 +52,9 @@ export interface CertificationRepository {
   listExamResults(certificationId: string): Promise<ExamResult[]>;
   saveExamResult(result: ExamResult): Promise<void>;
   getSetting(key: string): Promise<string | undefined>;
+  listSettings(prefix: string): Promise<SettingRecord[]>;
   saveSetting(key: string, value: string): Promise<void>;
+  deleteSetting(key: string): Promise<void>;
   createBackup(): Promise<LearningBackup>;
   importBackup(backup: LearningBackup): Promise<BackupImportResult>;
 }

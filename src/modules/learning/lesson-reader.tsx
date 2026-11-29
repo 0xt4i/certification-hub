@@ -1,69 +1,35 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { Certification } from "../certifications/domain";
 import type { TheoryLesson, TheoryModule } from "./domain";
 import type { LearningLab } from "./saa-data";
-import type { NavigationTarget } from "./workspace-navigation";
+import { LessonPracticeActions, ReturnToQuestion } from "./connection-actions";
+import type { LearningConnections } from "./learning-connections";
+import type { LessonContentInput } from "./content-customizations";
+import { LessonContentEditor } from "./lesson-content-editor";
+import type { NavigationTarget, QuestionLocation } from "./workspace-navigation";
 import { Button, Icon } from "@/components/hub-ui";
 
 type LessonReaderProps = {
   certification: Certification;
   lesson: TheoryLesson;
   lessonContentUrl?: string;
+  lessonMarkdown?: string;
   module: TheoryModule;
   modules: TheoryModule[];
   completedLessonIds: string[];
   note: string;
   labs: LearningLab[];
+  connections: LearningConnections;
+  returnToQuestion?: QuestionLocation;
   onNavigate: (target: NavigationTarget) => void;
   onNoteChange: (value: string) => void;
+  onSaveLesson: (value: LessonContentInput) => Promise<void>;
+  onResetLesson?: () => Promise<void>;
   onToggleComplete: () => void;
 };
 
-function LessonContent({ url }: { url: string }) {
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ attempt: number; markdown: string | null }>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      try {
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
-          throw new Error("Lesson unavailable");
-        }
-        const markdown = await response.text();
-        if (!markdown.trim()) throw new Error("Lesson empty");
-        if (!controller.signal.aborted) setResult({ attempt, markdown });
-      } catch {
-        if (!controller.signal.aborted) setResult({ attempt, markdown: null });
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [url, attempt]);
-
-  return (
-    <section id="lesson-content" className="lesson-content" tabIndex={-1}>
-      <h2>Nội dung bài học</h2>
-      {result?.attempt !== attempt ? <p role="status">Đang tải bài học…</p> : result.markdown === null ? (
-        <div className="hub-actions">
-          <p role="status">Không tải được nội dung bài học.</p>
-          <Button onClick={() => setAttempt((current) => current + 1)}>Thử tải lại</Button>
-        </div>
-      ) : (
-        <div className="lesson-markdown">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]} components={{ h2: "h3", h3: "h4" }}>
-            {result.markdown}
-          </ReactMarkdown>
-        </div>
-      )}
-    </section>
-  );
-}
-
-export function LessonReader({ certification, lesson, lessonContentUrl, module, modules, completedLessonIds, note, labs, onNavigate, onNoteChange, onToggleComplete }: LessonReaderProps) {
+export function LessonReader({ certification, lesson, lessonContentUrl, lessonMarkdown, module, modules, completedLessonIds, note, labs, connections, returnToQuestion, onNavigate, onNoteChange, onSaveLesson, onResetLesson, onToggleComplete }: LessonReaderProps) {
   const [editing, setEditing] = useState(false);
   const courseLessons = modules.flatMap((item) => item.lessons);
   const completed = new Set(completedLessonIds);
@@ -74,11 +40,12 @@ export function LessonReader({ certification, lesson, lessonContentUrl, module, 
   const previous = courseLessons[coursePosition - 1];
   const next = courseLessons[coursePosition + 1];
   const relatedLabs = labs.filter((lab) => lesson.relatedLabIds.includes(lab.id));
+  const hasPractice = relatedLabs.length > 0 || connections.questionsByLesson.has(lesson.id);
   const sections = [
     { id: "lesson-objective", title: "Mục tiêu học tập" },
-    ...(lessonContentUrl ? [{ id: "lesson-content", title: "Nội dung bài học" }] : []),
+    { id: "lesson-content", title: "Nội dung bài học" },
     { id: "lesson-notes", title: "Ghi chú của bạn" },
-    ...(relatedLabs.length ? [{ id: "lesson-practice", title: "Thực hành liên quan" }] : []),
+    ...(hasPractice ? [{ id: "lesson-practice", title: "Luyện tập và lab" }] : []),
   ];
   const isComplete = completed.has(lesson.id);
 
@@ -111,6 +78,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, module, 
             <p className="lesson-position"><span>Module {moduleNumber}</span><span>Bài {lessonNumber}/{module.lessons.length}</span><span><Icon name="clock" size={14}/>{lesson.durationMinutes} phút</span></p>
             <h1 id="lesson-title">{lesson.title}</h1>
             <p>{module.title}</p>
+            {returnToQuestion && <div className="mt-2"><ReturnToQuestion target={returnToQuestion} onNavigate={onNavigate}/></div>}
           </div>
 
           <section id="lesson-objective" className="lesson-objective" tabIndex={-1}>
@@ -118,7 +86,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, module, 
             <div><h2>Mục tiêu học tập</h2><p>{lesson.objective || "Bài học này chưa có mục tiêu."}</p></div>
           </section>
 
-          {lessonContentUrl && <LessonContent key={lessonContentUrl} url={lessonContentUrl} />}
+          <LessonContentEditor lesson={lesson} labs={labs} url={lessonContentUrl} markdownOverride={lessonMarkdown} onNavigate={onNavigate} onSave={onSaveLesson} onReset={onResetLesson}/>
 
           <section id="lesson-notes" className="lesson-notes" tabIndex={-1}>
             <div className="lesson-section-heading">
@@ -130,7 +98,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, module, 
             <div id="lesson-note-content">
               {editing ? (
                 <div className="lesson-note-editor">
-                  <label htmlFor="lesson-note-input" className="sr-only">Nội dung lý thuyết / ghi chú của bạn</label>
+                  <label htmlFor="lesson-note-input" className="sr-only">Viết ghi chú của bạn</label>
                   <textarea id="lesson-note-input" rows={8} maxLength={50000} value={note} onChange={(event) => onNoteChange(event.target.value)} placeholder="Viết ghi chú hoặc dán nội dung Markdown…" aria-describedby="lesson-note-hint" />
                   <p id="lesson-note-hint">Hỗ trợ Markdown. Ghi chú tự lưu trên thiết bị này.</p>
                 </div>
@@ -142,15 +110,10 @@ export function LessonReader({ certification, lesson, lessonContentUrl, module, 
             </div>
           </section>
 
-          {relatedLabs.length > 0 && (
+          {hasPractice && (
             <section id="lesson-practice" className="lesson-practice" tabIndex={-1}>
-              <h2>Thực hành liên quan</h2>
-              <ul>{relatedLabs.map((lab) => (
-                <li key={lab.id}><span>{lab.title}</span><div className="hub-actions">
-                  <Button variant="quiet" onClick={() => onNavigate({ section: "labs", itemId: lab.id })}>Mở lab</Button>
-                  {lab.relatedQuestionIds.length > 0 && <Button variant="quiet" onClick={() => onNavigate({ section: "practice", itemId: lab.relatedQuestionIds[0] })}>{lab.relatedQuestionIds.length} câu hỏi</Button>}
-                </div></li>
-              ))}</ul>
+              <h2>Luyện tập và lab</h2>
+              <LessonPracticeActions lesson={lesson} labs={relatedLabs} connections={connections} onNavigate={onNavigate}/>
             </section>
           )}
 

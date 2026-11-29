@@ -1,20 +1,4 @@
 import type { PracticeQuestion } from "./saa-data";
-import { validateSaaBank } from "./saa-question-import";
-
-let builtInBank: Promise<PracticeQuestion[]> | undefined;
-
-export function loadBuiltInSaaBank(): Promise<PracticeQuestion[]> {
-  builtInBank ??= fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/question-banks/aws-saa-c03.json`)
-    .then(async (response) => {
-      if (!response.ok) throw new Error(`Could not load SAA-C03 question bank (${response.status}).`);
-      return validateSaaBank(await response.json());
-    })
-    .catch((error: unknown) => {
-      builtInBank = undefined;
-      throw error;
-    });
-  return builtInBank;
-}
 
 export function combineSaaBanks(builtIn: PracticeQuestion[], imported: PracticeQuestion[]): PracticeQuestion[] {
   if (!imported.length) return builtIn;

@@ -477,6 +477,10 @@ body {
   font-weight: 450;
 }
 .hub-form textarea { resize: vertical; }
+.hub-content-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.hub-content-form input[name="title"] { scroll-margin-top: 88px; }
+.hub-form label.hub-form-checkbox { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.hub-form .hub-form-checkbox input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
 .hub-form input::placeholder, .hub-form textarea::placeholder { color: var(--dim); }
 .hub-form input::file-selector-button { margin-right: 10px; border: 0; border-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); padding: 3px 7px; cursor: pointer; }
 .hub-form-hint { display: block; margin-top: 5px; }

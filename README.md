@@ -7,7 +7,7 @@ Certification Hub is a modular, multi-vendor certification learning platform. It
 ## Development
 
 Requirements:
-- Node.js 20+
+- Node.js 22+
 - npm 10+
 - Docker with Docker Compose
 
@@ -21,6 +21,10 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+## Theory and labs
+
+Open [`content/`](content/README.md) as an Obsidian vault. Edit the Markdown for the relevant certification, preview it with `npm run dev`, and commit the source notes to publish them through GitHub Pages.
 
 ## GitHub Pages
 

@@ -215,8 +215,9 @@ function subscribeToColorScheme(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export function SettingsView({ theme, pending, onSetTheme, onExport, onImport }: {
+export function SettingsView({ theme, questionLanguageControl, pending, onSetTheme, onExport, onImport }: {
   theme: "light" | "dark" | undefined;
+  questionLanguageControl: ReactNode;
   pending: boolean;
   onSetTheme: (theme: "light" | "dark") => void;
   onExport: () => void;
@@ -230,6 +231,10 @@ export function SettingsView({ theme, pending, onSetTheme, onExport, onImport }:
     <section className="hub-panel hub-settings-panel" aria-labelledby="appearance-title">
       <div><h2 id="appearance-title">Giao diện</h2><p>Chọn chế độ hiển thị cho không gian học tập.</p></div>
       <div className="hub-actions"><Button icon="sun" aria-pressed={effectiveTheme === "light"} onClick={() => onSetTheme("light")}>Sáng</Button><Button icon="moon" aria-pressed={effectiveTheme === "dark"} onClick={() => onSetTheme("dark")}>Tối</Button></div>
+    </section>
+    <section className="hub-panel hub-settings-panel" aria-labelledby="question-language-title">
+      <div><h2 id="question-language-title">Hiển thị câu hỏi</h2><p>Tùy chọn áp dụng cho mọi chứng chỉ và được lưu trên trình duyệt này. Câu hỏi hoặc lựa chọn chưa có bản dịch sẽ hiển thị bản gốc.</p></div>
+      {questionLanguageControl}
     </section>
     <section className="hub-panel hub-settings-panel" aria-labelledby="backup-title">
       <div><h2 id="backup-title">Sao lưu và khôi phục</h2><p>Dữ liệu đang lưu trong trình duyệt này. Tệp sao lưu có thể chứa tài liệu và ghi chú riêng tư. Khi nhập, các mục hiện có được giữ lại và tiến độ sao lưu có thể điền vào lộ trình chưa bắt đầu.</p></div>

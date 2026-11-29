@@ -61,7 +61,7 @@ function getRecord<T>(store: IDBObjectStore, key: IDBValidKey): Promise<T | unde
   return requestResult(store.get(key) as IDBRequest<T | undefined>);
 }
 
-function getRecords<T>(source: IDBObjectStore | IDBIndex, query?: IDBValidKey): Promise<T[]> {
+function getRecords<T>(source: IDBObjectStore | IDBIndex, query?: IDBValidKey | IDBKeyRange): Promise<T[]> {
   return requestResult(source.getAll(query) as IDBRequest<T[]>);
 }
 
@@ -214,6 +214,17 @@ export class IndexedDbCertificationRepository implements CertificationRepository
   async saveSetting(key: string, value: string): Promise<void> {
     await this.withStore("settings", "readwrite", async (store) => {
       await requestResult(store.put({ key, value } satisfies SettingRecord));
+    });
+  }
+
+  async listSettings(prefix: string): Promise<SettingRecord[]> {
+    const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+    return this.withStore("settings", "readonly", (store) => getRecords<SettingRecord>(store, range));
+  }
+
+  async deleteSetting(key: string): Promise<void> {
+    await this.withStore("settings", "readwrite", async (store) => {
+      await requestResult(store.delete(key));
     });
   }
 

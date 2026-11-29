@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { combineSaaBanks, createSaaExamPool } from "./saa-question-bank";
-import { mergeSaaBanks, parseSaaDirectory, readSavedSaaBank } from "./saa-question-import";
+import { parseSaaDirectory, readSavedSaaBank } from "./saa-question-import";
 import { isQuestionAnswered, scoreQuestions, toggleQuestionAnswer } from "./saa-data";
 import type { QuizAnswers } from "./saa-data";
 
@@ -53,7 +53,7 @@ describe("the SAA question-bank import", () => {
     expect(result.map(({ id }) => id)).toEqual(["saa-sub-7", "saa-external-7"]);
     expect(result[0]).toMatchObject({ domain: "Bảo mật kiến trúc", explanation: "Lời giải tiếng Việt." });
     expect(result[1].explanation).toBe("Original explanation.");
-    expect(readSavedSaaBank(JSON.stringify(mergeSaaBanks(result, result)))).toEqual(result);
+    expect(readSavedSaaBank(JSON.stringify(result))).toEqual(result);
   });
 
   it("rejects a source row whose answer is not one of its choices", async () => {

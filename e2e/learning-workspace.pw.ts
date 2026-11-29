@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { builtInCertifications, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
-import architectQuestions from "../src/modules/learning/ccar-f-questions.json";
-import claudeQuestions from "../src/modules/learning/ccdv-f-questions.json";
+import architectQuestions from "../public/question-banks/anthropic-ccar-f.json";
+import claudeQuestions from "../public/question-banks/anthropic-ccdv-f.json";
+import saaQuestions from "../public/question-banks/aws-saa-c03.json";
 import { saaTheoryModules } from "../src/modules/learning/saa-theory";
 
 test("SAA lab can attach a saved Markdown file and accept a new upload without losing the library copy", async ({ page }) => {
@@ -96,7 +97,22 @@ test("the built-in SAA question bank fits a phone and the drawer restores keyboa
   await drawer.getByRole("button", { name: "Câu hỏi luyện tập" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Câu hỏi luyện tập" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Tất cả câu (1345)" })).toBeVisible();
+  await expect(page.locator("input[webkitdirectory]")).toHaveCount(0);
   await expect(page.locator('article[id^="hub-item-saa-"]')).toHaveCount(10);
+  const language = page.getByLabel("Ngôn ngữ câu hỏi");
+  const first = saaQuestions[0];
+  const question = page.locator(`#hub-item-${first.id}`);
+  await expect(language).toHaveValue("vi");
+  await expect(question.getByRole("heading")).toHaveText(first.promptVi);
+  await expect(question.getByText(first.options[0].translationVi, { exact: true })).toBeVisible();
+  await expect(question.getByText(first.options[0].text, { exact: true })).toHaveCount(0);
+  await language.selectOption("original");
+  await expect(question.getByRole("heading")).toHaveText(first.prompt);
+  await expect(question.getByText(first.options[0].translationVi, { exact: true })).toHaveCount(0);
+  await language.selectOption("both:vi");
+  await expect(question.getByRole("heading")).toHaveText(first.prompt);
+  await expect(question.getByText(first.promptVi, { exact: true })).toBeVisible();
+  await language.selectOption("vi");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
   await menu.click();
@@ -105,6 +121,56 @@ test("the built-in SAA question bank fits a phone and the drawer restores keyboa
   await expect(page.getByText("130 phút", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Bắt đầu bài thi thử" }).click();
   await expect(page.locator('article[id^="exam-saa-"]')).toHaveCount(65);
+  await expect(page.locator('article[id^="exam-saa-"] h3[lang="vi"]')).toHaveCount(65);
+  await expect(page.getByText("Nội dung liên quan", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Nộp bài", exact: true }).click();
+  await expect(page.getByText("Nội dung liên quan", { exact: true }).first()).toBeVisible();
+});
+
+test("SAA links the queue lesson, lab and scoped practice and returns to the same question", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  const lab = page.locator("#hub-item-decoupled-orders");
+  const labTitle = "Tách rời xử lý đơn hàng";
+  const lessonTitle = "SQS, retries, visibility timeout và DLQ";
+  await lab.getByText(/^Lý thuyết liên quan/).click();
+  await lab.getByRole("button", { name: lessonTitle }).click();
+  await expect(page.getByRole("heading", { level: 1, name: lessonTitle })).toBeVisible();
+  await page.getByRole("link", { name: "lab hàng đợi đơn hàng" }).click();
+  await expect(lab.getByRole("heading", { name: "Kiểm tra kết quả" })).toBeVisible();
+  await lab.getByRole("link", { name: "bài lý thuyết về SQS và visibility timeout" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: lessonTitle })).toBeVisible();
+
+  const startPractice = page.getByRole("button", { name: /^Luyện \d+ câu theo bài$/ });
+  const lessonCount = Number((await startPractice.innerText()).match(/\d+/)?.[0]);
+  expect(lessonCount).toBeGreaterThan(0);
+  await startPractice.click();
+  const scope = page.getByRole("region", { name: "Phạm vi luyện tập" });
+  await expect(scope.getByRole("heading", { name: lessonTitle })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Tất cả câu (${lessonCount})` })).toBeVisible();
+  const reader = page.locator(".question-study-card");
+  const questionId = await reader.getAttribute("id");
+  await expect(reader.getByText("Nội dung liên quan", { exact: true })).toHaveCount(0);
+  await reader.getByRole("button", { name: "Hiện đáp án" }).click();
+  await reader.getByText("Nội dung liên quan", { exact: true }).click();
+  await reader.getByRole("button", { name: labTitle }).click();
+  await lab.getByRole("button", { name: "Quay lại câu đang ôn" }).click();
+  await expect(scope.getByRole("heading", { name: lessonTitle })).toBeVisible();
+  await expect(reader).toHaveAttribute("id", questionId!);
+  await expect(reader).toBeFocused();
+
+  await scope.getByRole("button", { name: "Quay lại nội dung" }).click();
+  const lessonPractice = page.locator("#lesson-practice");
+  await lessonPractice.getByRole("button", { name: "Mở lab" }).click();
+  const labPractice = lab.getByRole("button", { name: /^Luyện \d+ câu theo lab$/ });
+  const labCount = Number((await labPractice.innerText()).match(/\d+/)?.[0]);
+  expect(labCount).toBeGreaterThan(0);
+  await labPractice.click();
+  await expect(scope.getByRole("heading", { name: labTitle })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Tất cả câu (${labCount})` })).toBeVisible();
+
+  await scope.getByRole("button", { name: "Xem toàn bộ ngân hàng" }).click();
+  await expect(page.getByRole("button", { name: "Tất cả câu (1345)" })).toBeVisible();
 });
 
 test("a version-1 backup restores SAA progress over an older blank workspace", async ({ page }) => {
@@ -195,6 +261,23 @@ test("keyboard search opens a saved plan from another certification after reload
   await expect(page.locator(".hub-record").filter({ hasText: "Ôn kiến trúc cơ bản" })).toBeFocused();
 });
 
+test("search loads the question bank of another certification and opens the selected question", async ({ page }) => {
+  await page.goto("/");
+  const certificationSelector = page.getByRole("button", { name: "Chọn chứng chỉ", exact: true });
+  await expect(certificationSelector).toContainText("SAA-C03");
+
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("searchbox", { name: "Từ khóa tìm kiếm" });
+  const expected = claudeQuestions[0];
+  await search.fill(expected.prompt.slice(0, 75));
+  await page.getByRole("button", { name: /luồng điều khiển rối.*CCDV-F/ }).click();
+
+  await expect(certificationSelector).toContainText("CCDV-F");
+  const question = page.locator(`#hub-item-${expected.id}`);
+  await expect(question.getByRole("heading")).toHaveText(expected.promptVi);
+  await expect(question).toBeFocused();
+});
+
 test("settings follow the system theme until an explicit choice is saved", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
@@ -212,6 +295,66 @@ test("settings follow the system theme until an explicit choice is saved", async
   await expect(page.getByRole("heading", { name: "Tổng quan học tập" })).toBeVisible();
   await settings.click();
   await expect(light).toHaveAttribute("aria-pressed", "true");
+});
+
+test("question language defaults to Vietnamese and persists across certificates and reloads", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, claudeDeveloperCertificationId);
+  await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  const language = page.getByLabel("Ngôn ngữ câu hỏi");
+  const expected = claudeQuestions[0];
+  const question = page.locator(`#hub-item-${expected.id}`);
+  const firstOption = expected.options[0];
+  await expect(language).toHaveValue("vi");
+  await expect(question.getByRole("heading")).toHaveText(expected.promptVi);
+  await expect(question.getByRole("heading")).toHaveAttribute("lang", "vi");
+  await expect(question.getByText(expected.prompt, { exact: true })).toHaveCount(0);
+  await expect(question.getByText(firstOption.text, { exact: true })).toHaveCount(0);
+  await expect(question.getByText(firstOption.translationVi, { exact: true })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Cài đặt", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Hiển thị câu hỏi" })).toBeVisible();
+  await language.selectOption("original");
+  await chooseCertification(page, claudeArchitectCertificationId);
+  await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  const architect = page.locator(`#hub-item-${architectQuestions[0].id}`);
+  await expect(architect.getByRole("heading")).toHaveText(architectQuestions[0].prompt);
+  await expect(architect.getByText(architectQuestions[0].options[0].translationVi, { exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  await expect(language).toHaveValue("original");
+  await expect(architect.getByRole("heading")).toHaveText(architectQuestions[0].prompt);
+
+  await language.selectOption("vi");
+  await chooseCertification(page, saaCertificationId);
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Câu hỏi luyện tập", exact: true }).click();
+  await expect(language).toHaveValue("vi");
+  await expect(page.locator(`#hub-item-${saaQuestions[0].id}`).getByRole("heading")).toHaveText(saaQuestions[0].promptVi);
+});
+
+test("question banks can offer an additional translated language with original fallback", async ({ page }) => {
+  const first = claudeQuestions[0];
+  const french = {
+    prompt: "Comment organiser le code Claude pour faciliter la maintenance ?",
+    options: Object.fromEntries(first.options.map(({ id }, index) => [id, `Proposition de test ${index + 1}`])),
+  };
+  await page.route("**/question-banks/anthropic-ccdv-f.json", (route) => route.fulfill({
+    json: [{ ...first, sourceLanguage: "en", translations: { fr: french } }, ...claudeQuestions.slice(1)],
+  }));
+  await page.goto("/");
+  await chooseCertification(page, claudeDeveloperCertificationId);
+  await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  const language = page.getByLabel("Ngôn ngữ câu hỏi");
+  const card = page.locator(`#hub-item-${first.id}`);
+  await language.selectOption("fr");
+  await expect(card.getByRole("heading")).toHaveText(french.prompt);
+  await expect(card.getByRole("heading")).toHaveAttribute("lang", "fr");
+  await expect(card.getByText(first.promptVi, { exact: true })).toHaveCount(0);
+  await expect(card.getByText(french.options[first.options[0].id], { exact: true })).toBeVisible();
+  await expect(page.locator(`#hub-item-${claudeQuestions[1].id}`).getByRole("heading")).toHaveText(claudeQuestions[1].prompt);
+  await language.selectOption("both:fr");
+  await expect(card.getByRole("heading")).toHaveText(first.prompt);
+  await expect(card.getByText(french.prompt, { exact: true })).toBeVisible();
 });
 
 test("a module lesson opens the reader and keeps notes and progress when moving between lessons", async ({ page }) => {
@@ -243,10 +386,92 @@ test("a module lesson opens the reader and keeps notes and progress when moving 
   await expect(page.getByRole("heading", { level: 1, name: "Lộ trình học" })).toBeVisible();
 });
 
+test("SAA theory and lab edits survive reload and can be restored independently", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Tiếp tục học", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm ghi chú" }).click();
+  await page.locator("#lesson-note-input").fill("Ghi chú cá nhân về IAM.");
+  await page.getByRole("button", { name: "Xong", exact: true }).click();
+  await page.getByRole("button", { name: "Sửa bài lý thuyết" }).click();
+  const lessonForm = page.getByRole("form", { name: "Chỉnh sửa bài lý thuyết" });
+  await expect(lessonForm.getByLabel("Tên bài học")).toBeFocused();
+  expect((await lessonForm.getByLabel("Nội dung Markdown").inputValue()).trim().length).toBeGreaterThan(0);
+  await lessonForm.getByLabel("Tên bài học").fill("IAM theo cách của tôi");
+  await lessonForm.getByLabel("Nội dung Markdown").fill("## Bản ôn IAM\n\nXem lại chính sách tài nguyên.");
+  await lessonForm.getByRole("button", { name: "Lưu bài lý thuyết" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "IAM theo cách của tôi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toBeVisible();
+
+  await page.locator("#lesson-practice").getByRole("button", { name: "Mở lab", exact: true }).click();
+  const lab = page.locator("#hub-item-private-content");
+  await lab.getByRole("button", { name: "Sửa lab" }).click();
+  const labForm = lab.getByRole("form", { name: "Chỉnh sửa lab" });
+  await labForm.getByLabel("Tên lab").fill(" ");
+  await labForm.getByRole("button", { name: "Lưu lab" }).click();
+  await expect(labForm.getByRole("alert")).toHaveText("Nhập tên lab.");
+  await labForm.getByLabel("Tên lab").fill("Phân phối tài liệu riêng");
+  await labForm.getByLabel("Các bước thực hành").fill("Chặn truy cập công khai.\nKiểm tra quyền đọc qua CloudFront.");
+  await labForm.getByRole("button", { name: "Lưu lab" }).click();
+  await expect(lab.getByRole("heading", { name: "Phân phối tài liệu riêng" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Tiếp tục học", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toBeVisible();
+  await expect(page.getByText("Ghi chú cá nhân về IAM.")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Khôi phục bài gốc" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /IAM: users, groups/ })).toBeVisible();
+  await expect(page.getByText("Ghi chú cá nhân về IAM.")).toBeVisible();
+
+  await page.locator("#lesson-practice").getByRole("button", { name: "Mở lab", exact: true }).click();
+  await expect(lab.getByText("Kiểm tra quyền đọc qua CloudFront.", { exact: false })).toBeVisible();
+  await lab.getByRole("button", { name: "Sửa lab" }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await labForm.getByRole("button", { name: "Khôi phục lab gốc" }).click();
+  await expect(lab.getByRole("heading", { name: "Phân phối nội dung S3 riêng tư" })).toBeVisible();
+});
+
+test("a custom Claude lab can be linked to a custom theory lesson and stays in its certification", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, claudeDeveloperCertificationId);
+  await page.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm lab", exact: true }).click();
+  const labForm = page.getByRole("form", { name: "Tạo lab" });
+  await labForm.getByLabel("Tên lab").fill("Lab thực hành Claude");
+  await labForm.getByLabel("Mục tiêu thực hành").fill("Viết yêu cầu rõ ràng.");
+  await labForm.getByLabel("Tình huống").fill("Tóm tắt tài liệu trong một đoạn.");
+  await labForm.getByLabel("Các bước thực hành").fill("Viết yêu cầu.\nĐối chiếu nội dung tóm tắt.");
+  await labForm.getByRole("button", { name: "Tạo lab" }).click();
+  await expect(page.getByRole("heading", { name: "Lab thực hành Claude" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Lộ trình học", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm module", exact: true }).click();
+  await page.getByLabel("Tên module").fill("Module Claude cá nhân");
+  await page.getByRole("button", { name: "Tạo module", exact: true }).click();
+  await page.getByRole("button", { name: /Thêm bài học vào module/ }).click();
+  await page.getByLabel("Tên bài học").fill("Lý thuyết yêu cầu rõ ràng");
+  await page.getByRole("combobox", { name: /Lab liên quan/ }).selectOption({ label: "Lab thực hành Claude" });
+  await page.getByRole("button", { name: "Thêm bài học", exact: true }).click();
+  await page.getByRole("button", { name: "Sửa bài lý thuyết" }).click();
+  await page.getByLabel("Nội dung Markdown").fill("## Tóm tắt có kiểm chứng");
+  await page.getByRole("button", { name: "Lưu bài lý thuyết" }).click();
+  await expect(page.getByRole("heading", { name: "Tóm tắt có kiểm chứng" })).toBeVisible();
+  await page.getByRole("button", { name: "Mở lab", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lab thực hành Claude" })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lab thực hành Claude" })).toBeVisible();
+  await chooseCertification(page, saaCertificationId);
+  await page.getByRole("button", { name: "Thực hành lab", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lab thực hành Claude" })).toHaveCount(0);
+});
+
 test("Claude study supports the entire bank, saved bookmarks and fresh shuffled review", async ({ page }) => {
   await page.goto("/");
   await chooseCertification(page, claudeDeveloperCertificationId);
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  await page.getByLabel("Ngôn ngữ câu hỏi").selectOption("original");
   const bank = page.locator('article[id^="hub-item-"]');
   await expect(page.getByRole("button", { name: "Tất cả câu (95)", exact: true })).toBeVisible();
   await expect(bank.first().getByRole("heading")).toHaveText(claudeQuestions[0].prompt);
@@ -287,6 +512,8 @@ test("Claude exam samples 53 questions, reveals answers on submit and fits a dar
   await page.goto("/");
   await chooseCertification(page, claudeDeveloperCertificationId);
   await page.getByRole("button", { name: "Mở khu vực thi thử" }).click();
+  const language = page.getByLabel("Ngôn ngữ câu hỏi");
+  await language.selectOption("both:vi");
   await expect(page.getByText("53 câu ngẫu nhiên")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { Math.random = () => 0; });
@@ -296,12 +523,24 @@ test("Claude exam samples 53 questions, reveals answers on submit and fits a dar
   const ids = await questions.evaluateAll((articles) => articles.map((article) => article.id));
   expect(new Set(ids).size).toBe(53);
   await expect(questions.first().getByRole("heading")).toHaveText(claudeQuestions[1].prompt);
+  await expect(questions.first().getByText(claudeQuestions[1].promptVi, { exact: true })).toBeVisible();
   await expect(questions.first().getByRole("button").nth(1)).toContainText(claudeQuestions[1].options[1].text);
   await expect(page.getByText("Đáp án đúng", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Bản dịch đáp án đúng", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Từ khóa ôn tập", { exact: true })).toHaveCount(0);
   const correct = claudeQuestions[1].options.find(({ id }) => id === claudeQuestions[1].correctOptionId)!;
   const choice = questions.first().getByRole("button").filter({ hasText: correct.text });
+  for (const option of claudeQuestions[1].options) {
+    const button = questions.first().getByRole("button").filter({ hasText: option.text });
+    await expect(button.getByText(option.translationVi, { exact: true })).toBeVisible();
+  }
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
+  await language.selectOption("vi");
+  await expect(questions.first().getByRole("heading")).toHaveText(claudeQuestions[1].promptVi);
+  await expect(questions.first().getByRole("button").filter({ hasText: correct.translationVi })).toHaveAttribute("aria-pressed", "true");
+  await expect(choice).toHaveCount(0);
+  await language.selectOption("both:vi");
   await expect(page.getByText("Đã trả lời 1/53 câu", { exact: true })).toBeVisible();
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "false");
@@ -311,6 +550,9 @@ test("Claude exam samples 53 questions, reveals answers on submit and fits a dar
   await page.getByRole("button", { name: "Nộp bài", exact: true }).click();
   await expect(page.getByText("1/53 đúng · 2%")).toBeVisible();
   await expect(page.getByText("Đáp án đúng", { exact: true })).toHaveCount(53);
+  await expect(choice.getByText(correct.translationVi, { exact: true })).toBeVisible();
+  await expect(choice.getByText("Đáp án đúng", { exact: true })).toBeVisible();
+  await expect(questions.first().getByText(claudeQuestions[1].explanation, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await expect(page.locator(".learning-shell")).toHaveCSS("color-scheme", "dark");
   await page.reload();
@@ -321,6 +563,24 @@ test("Claude exam samples 53 questions, reveals answers on submit and fits a dar
   expect(await questions.evaluateAll((articles) => articles.map((article) => article.id))).toEqual(ids);
   await expect(questions.first().getByRole("button").first()).toContainText(claudeQuestions[1].options[1].text);
   await expect(questions.first().getByRole("button").filter({ hasText: correct.text })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Claude practice finds English keywords case-insensitively and reveals the localized answer", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, claudeDeveloperCertificationId);
+  await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  await page.getByText("Bộ lọc và tìm kiếm", { exact: true }).click();
+  await page.getByRole("searchbox", { name: "Tìm câu hỏi" }).fill("SEPARATION OF CONCERNS");
+  const expected = claudeQuestions[0];
+  const card = page.locator(`#hub-item-${expected.id}`);
+  await expect(page.locator('article[id^="hub-item-"]')).toHaveCount(1);
+  await expect(card.getByText(expected.promptVi, { exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Tìm câu hỏi" }).fill("luồng điều khiển rối");
+  await expect(card.getByText(expected.promptVi, { exact: true })).toBeVisible();
+  await expect(card.getByText("Từ khóa ôn tập", { exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
+  await expect(card.getByText("separation of concerns", { exact: true })).toBeVisible();
+  await expect(card.getByText(expected.explanation, { exact: true })).toBeVisible();
 });
 
 test("Claude single-question reader filters topics and keeps highlights and notes after reload", async ({ page }) => {
@@ -338,6 +598,7 @@ test("Claude single-question reader filters topics and keeps highlights and note
   await page.goto("/");
   await chooseCertification(page, claudeDeveloperCertificationId);
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  await page.getByLabel("Ngôn ngữ câu hỏi").selectOption("original");
   await page.getByRole("button", { name: "Đọc từng câu" }).click();
   await page.getByText("Bộ lọc và tìm kiếm").click();
   await page.getByLabel("Chủ đề", { exact: true }).selectOption({ label: "MCP, Skills và Claude Code" });
@@ -390,7 +651,7 @@ test("Claude keeps an answered question hidden when returning to it during revie
   await chooseCertification(page, claudeDeveloperCertificationId);
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
   await page.getByRole("button", { name: "Đọc từng câu" }).click();
-  const choice = page.getByRole("button").filter({ hasText: claudeQuestions[0].options[0].text });
+  const choice = page.getByRole("button").filter({ hasText: claudeQuestions[0].options[0].translationVi });
   const correctAnswer = page.getByText("Đáp án đúng", { exact: true });
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
@@ -415,10 +676,16 @@ test("CCAR-F reuses review controls and configurable mock exams with Vietnamese 
   await page.goto("/");
   await chooseCertification(page, claudeArchitectCertificationId);
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
+  await page.getByLabel("Ngôn ngữ câu hỏi").selectOption("both:vi");
   await expect(page.getByRole("button", { name: "Tất cả câu (166)" })).toBeVisible();
   await page.getByRole("button", { name: "Đọc từng câu" }).click();
   const question = page.locator(".question-study-card");
   await expect(question.getByRole("heading")).toHaveText(architectQuestions[0].prompt);
+  await expect(question.getByText(architectQuestions[0].promptVi, { exact: true })).toBeVisible();
+  for (const option of architectQuestions[0].options) {
+    const button = question.getByRole("button").filter({ hasText: option.text });
+    await expect(button.getByText(option.translationVi, { exact: true })).toBeVisible();
+  }
   await question.getByRole("button", { name: "Đánh dấu câu", exact: true }).click();
   await page.getByRole("button", { name: "Đã đánh dấu (1)" }).click();
   await page.getByRole("button", { name: "Trộn câu và đáp án" }).click();
@@ -428,6 +695,9 @@ test("CCAR-F reuses review controls and configurable mock exams with Vietnamese 
   await question.getByText("Giải thích", { exact: true }).click();
   await expect(question.getByText(architectQuestions[0].explanation, { exact: true })).toBeVisible();
   await expect(question.getByText("Giải thích từng lựa chọn", { exact: true })).toBeVisible();
+  const localizedAnswer = architectQuestions[0].options.find(({ id }) => id === architectQuestions[0].correctOptionId)!;
+  await expect(question.getByText(localizedAnswer.translationVi!, { exact: true })).toBeVisible();
+  await expect(question.getByText(architectQuestions[0].keywords[0], { exact: true })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Thi thử" }).click();
   const sizes = page.getByLabel("Số câu thi thử", { exact: true });

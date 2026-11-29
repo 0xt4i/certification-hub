@@ -76,8 +76,8 @@ export function Dashboard({ certification, modules, completedLessonIds, progress
       </button>)}
     </section>
 
-    {recommendedCount > 0 && <button type="button" className="hub-recommendation" onClick={() => onNavigate({ section: "practice" })}>
-      <Icon name="practice"/><span>{recommendedCount} câu hỏi chưa luyện từ các lab đã hoàn thành</span><Icon name="arrow" size={16}/>
+    {recommendedCount > 0 && <button type="button" className="hub-recommendation" onClick={() => onNavigate({ section: "practice", practiceScope: { kind: "completedLabs" } })}>
+      <Icon name="practice"/><span>Luyện {recommendedCount} câu từ các lab đã hoàn thành</span><Icon name="arrow" size={16}/>
     </button>}
 
     <div className="hub-dashboard-lower">

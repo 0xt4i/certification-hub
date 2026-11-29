@@ -16,6 +16,13 @@
 # next.js
 /.next/
 /out/
+/public/learning/
+/src/modules/learning/generated-content.json
+/src/modules/learning/generated-content.json.*.tmp
+
+# Obsidian workspace state
+.obsidian/
+/content/**/.trash/
 
 # production
 /build

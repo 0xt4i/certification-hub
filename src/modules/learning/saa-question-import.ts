@@ -27,7 +27,8 @@ const mainDocument = z.object({
   twins: z.array(z.tuple([z.number(), z.number()])).optional(),
 });
 const subSets = z.object({ duplicates: z.array(z.tuple([z.number(), z.number()])).optional() });
-const metadata = z.array(z.object({ id: z.number(), domain: z.number().int().min(1).max(4) }));
+const serviceIds = z.array(z.string().regex(/^[a-z0-9-]+$/));
+const metadata = z.array(z.object({ id: z.number(), domain: z.number().int().min(1).max(4), services: serviceIds.optional() }));
 const translation = z.array(z.object({
   id: z.number(),
   explanationVi: z.string().optional(),
@@ -38,13 +39,18 @@ const importedBank = z.array(z.object({
   id: z.string().regex(/^saa-(sub|main|external)-\d+$/),
   domain: z.string().min(1),
   collection: z.string().min(1),
+  serviceIds: serviceIds.optional(),
   prompt: z.string().min(1),
+  promptVi: z.string().trim().min(1).optional(),
   correctOptionId: z.string().min(1),
   correctOptionIds: z.array(z.string().min(1)).min(1).max(7),
   explanation: z.string(),
   explanationImages: z.array(z.url({ protocol: /^https$/ })).optional(),
   duplicateOf: z.string().regex(/^saa-(sub|main|external)-\d+$/).optional(),
-  options: z.array(z.object({ id: z.string().min(1), text: z.string().min(1), explanation: z.string().optional() })).min(2).max(7),
+  options: z.array(z.object({
+    id: z.string().min(1), text: z.string().min(1), explanation: z.string().optional(),
+    translationVi: z.string().trim().min(1).optional(),
+  })).min(2).max(7),
 }).refine((q) => {
   const ids = new Set(q.options.map(({ id }) => id));
   return ids.size === q.options.length && q.correctOptionIds[0] === q.correctOptionId &&
@@ -57,12 +63,6 @@ export function readSavedSaaBank(value?: string): PracticeQuestion[] {
 
 export function validateSaaBank(data: unknown): PracticeQuestion[] {
   return importedBank.parse(data);
-}
-
-export function mergeSaaBanks(previous: PracticeQuestion[], incoming: PracticeQuestion[]): PracticeQuestion[] {
-  const questions = new Map(previous.map((question) => [question.id, question]));
-  for (const question of incoming) questions.set(question.id, question);
-  return importedBank.parse([...questions.values()]);
 }
 
 export async function parseSaaDirectory(files: Iterable<Pick<File, "webkitRelativePath" | "size" | "text">>): Promise<PracticeQuestion[]> {
@@ -94,13 +94,14 @@ export async function parseSaaDirectory(files: Iterable<Pick<File, "webkitRelati
       : main?.twins;
     const canonicalById = new Map(duplicates?.map(([originalId, duplicateId]) => [duplicateId, originalId]));
     const rowById = new Map(original.map((row) => [row.id, row]));
-    const domainById = new Map([...documents.entries()].filter(([key]) => metaFolder && key.startsWith(metaFolder))
-      .flatMap(([, blob]) => metadata.parse(blob)).map(({ id, domain }) => [id, domainNames[domain - 1]]));
+    const metadataById = new Map([...documents.entries()].filter(([key]) => metaFolder && key.startsWith(metaFolder))
+      .flatMap(([, blob]) => metadata.parse(blob)).map((entry) => [entry.id, entry]));
     const viById = new Map([...documents.entries()].filter(([key]) => key.startsWith(viFolder))
       .flatMap(([, blob]) => translation.parse(blob)).map((entry) => [entry.id, entry]));
     const setById = new Map(main?.sets.flatMap((set) => set.questionIds.map((id) => [id, set.title] as const)));
     for (const row of original) {
       const canonical = rowById.get(canonicalById.get(row.id) ?? row.id);
+      const meta = metadataById.get(row.id) ?? (canonical && metadataById.get(canonical.id));
       const directTranslation = viById.get(row.id);
       const vi = directTranslation ?? (canonical && viById.get(canonical.id));
       const sourceText = row.html ? htmlToText : (value: string) => value.trim();
@@ -108,8 +109,9 @@ export async function parseSaaDirectory(files: Iterable<Pick<File, "webkitRelati
       const explanationImages = row.html ? extractExplanationImages(explanation) : [];
       questions.push({
         id: `saa-${source}-${row.id}`,
-        domain: domainById.get(row.id) ?? (canonical && domainById.get(canonical.id)) ?? "Chủ đề tổng hợp",
+        domain: meta ? domainNames[meta.domain - 1] : "Chủ đề tổng hợp",
         collection: setById.get(row.id) ?? collection,
+        ...(meta?.services?.length ? { serviceIds: [...new Set(meta.services)] } : {}),
         prompt: [sourceText(row.stem), sourceText(row.prompt)].filter(Boolean).join("\n\n"),
         correctOptionId: row.answer[0],
         correctOptionIds: row.answer,

@@ -24,7 +24,16 @@ export const settings = { id: "settings", label: "Cài đặt" } as const;
 export const destinations = [...navigation[0].items, ...navigation[1].items, ...navigation[2].items, settings];
 export type Section = (typeof destinations)[number]["id"];
 
-export type NavigationTarget = { section: Section; itemId?: string; certificationId?: string };
+export type PracticeScope = { kind: "lesson" | "lab"; id: string } | { kind: "completedLabs" };
+export type QuestionLocation = { section: "practice" | "exam"; itemId: string; practiceScope?: PracticeScope };
+export type NavigationTarget = {
+  section: Section;
+  itemId?: string;
+  certificationId?: string;
+  practiceScope?: PracticeScope;
+  openQuestionReader?: boolean;
+  returnToQuestion?: QuestionLocation;
+};
 export type SearchEntry = NavigationTarget & { title: string; detail: string; keywords?: string };
 
 export function foldSearchText(value: string) {

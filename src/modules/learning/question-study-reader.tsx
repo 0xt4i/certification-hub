@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/hub-ui";
 import type { QuestionAnnotation, QuestionHighlight } from "../certifications/domain";
+import { getDisplayedQuestion, getOptionTranslation, getQuestionField, getQuestionPrompt } from "./question-language";
+import { QuestionLanguageContext } from "./question-language-select";
 import { correctOptions, isAnswerCorrect, isQuestionAnswered } from "./saa-data";
 import type { PracticeQuestion, QuizAnswers } from "./saa-data";
-import { MarkedQuestionText, OptionList, QuestionExplanation } from "./question-options";
+import { OptionList, QuestionExplanation, QuestionPrompt } from "./question-options";
 
 const emptyAnnotation: QuestionAnnotation = { note: "", highlights: [] };
 const textLimit = 2000;
-const languages = { sourceLanguage: "en", targetLanguage: "vi" };
 type StudyTool = "translate" | "highlight" | "note";
 
 type BrowserTranslator = {
-  create(options: typeof languages & { signal: AbortSignal }): Promise<{
+  create(options: { sourceLanguage: string; targetLanguage: string; signal: AbortSignal }): Promise<{
     translate(text: string, options: { signal: AbortSignal }): Promise<string>;
     destroy(): void;
   }>;
@@ -40,18 +42,19 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
   onSave: (value: QuestionAnnotation) => void;
 }) {
   const [input, setInput] = useState("");
-  const [translation, setTranslation] = useState<{ state: "loading" | "ready" | "fallback"; text: string }>();
+  const [translation, setTranslation] = useState<{ state: "loading" | "ready" | "fallback"; text: string; sourceLanguage: string }>();
   const [highlightMessage, setHighlightMessage] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
   function selectedText(range: QuestionHighlight) {
-    const field = range.field === "prompt" ? question.prompt : question.options.find(({ id }) => id === range.field)?.text ?? "";
-    return field.slice(range.start, range.end);
+    return getQuestionField(question, range.field).text?.slice(range.start, range.end) ?? "";
   }
   const selected = selection ? selectedText(selection).trim() : "";
+  const selectedLanguage = selection ? getQuestionField(question, selection.field).language : "en";
+  const selectionIsVietnamese = selectedLanguage.split("-")[0] === "vi";
 
-  async function translate(value: string) {
+  async function translate(value: string, sourceLanguage = "en") {
     const text = value.trim().slice(0, textLimit);
     if (!text) return;
     setInput(text);
@@ -60,20 +63,20 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
     request.current = controller;
     const translator = (window as Window & { Translator?: BrowserTranslator }).Translator;
     if (!translator) {
-      setTranslation({ state: "fallback", text });
+      setTranslation({ state: "fallback", text, sourceLanguage });
       return;
     }
-    setTranslation({ state: "loading", text });
+    setTranslation({ state: "loading", text, sourceLanguage });
     try {
-      const engine = await translator.create({ ...languages, signal: controller.signal });
+      const engine = await translator.create({ sourceLanguage, targetLanguage: "vi", signal: controller.signal });
       try {
         const result = await engine.translate(text, { signal: controller.signal });
-        if (!controller.signal.aborted) setTranslation({ state: "ready", text: result });
+        if (!controller.signal.aborted) setTranslation({ state: "ready", text: result, sourceLanguage });
       } finally {
         engine.destroy();
       }
     } catch {
-      if (!controller.signal.aborted) setTranslation({ state: "fallback", text });
+      if (!controller.signal.aborted) setTranslation({ state: "fallback", text, sourceLanguage });
     }
   }
 
@@ -108,15 +111,16 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
           }}/>
         <Button type="submit" disabled={!input.trim() || translation?.state === "loading"}>Dịch đoạn đã nhập</Button>
       </form>
-      <Button className="mt-2" onClick={() => void translate(selected)} disabled={!selected || translation?.state === "loading"}>Dịch đoạn đang chọn</Button>
+      <Button className="mt-2" onClick={() => void translate(selected, selectedLanguage)} disabled={!selected || selectionIsVietnamese || translation?.state === "loading"}>Dịch đoạn đang chọn</Button>
       {!selected && <p className="mt-2 text-xs text-muted">Chọn một đoạn trong câu hỏi hoặc một lựa chọn để dịch.</p>}
+      {selected && selectionIsVietnamese && <p className="mt-2 text-xs text-muted">Đoạn đã chọn đang hiển thị bằng tiếng Việt.</p>}
       {translation && <div role="status" className="mt-3 space-y-2 text-sm leading-6">
         {translation.state === "loading" && <p>Đang chuẩn bị bản dịch…</p>}
         {translation.state === "ready" && <p className="whitespace-pre-wrap">{translation.text}</p>}
         {translation.state === "fallback" && <>
           <p>Trình duyệt này chưa dịch tại chỗ. Bạn có thể mở đoạn văn trong Google Dịch.</p>
           <a target="_blank" rel="noreferrer" className="font-semibold text-accent-ink underline"
-            href={`https://translate.google.com/?sl=en&tl=vi&text=${encodeURIComponent(translation.text)}&op=translate`}>Mở Google Dịch</a>
+            href={`https://translate.google.com/?sl=${encodeURIComponent(translation.sourceLanguage)}&tl=vi&text=${encodeURIComponent(translation.text)}&op=translate`}>Mở Google Dịch</a>
         </>}
       </div>}
     </div>}
@@ -141,7 +145,7 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
   </section>;
 }
 
-export function QuestionStudyReader({ questions, index, answers, revealedQuestionIds, onRevealChange, bookmarks, annotations, onMove, onChoose, onClear, onSave }: {
+export function QuestionStudyReader({ questions, index, answers, revealedQuestionIds, onRevealChange, bookmarks, annotations, onMove, onChoose, onClear, onSave, relatedLearning }: {
   questions: PracticeQuestion[];
   index: number;
   answers: QuizAnswers;
@@ -153,6 +157,7 @@ export function QuestionStudyReader({ questions, index, answers, revealedQuestio
   onChoose: (question: PracticeQuestion, optionId: string) => void;
   onClear: (questionId: string) => void;
   onSave: (id: string, annotation: QuestionAnnotation) => void;
+  relatedLearning?: ReactNode;
 }) {
   const question = questions[index];
   const heading = useRef<HTMLHeadingElement>(null);
@@ -166,12 +171,12 @@ export function QuestionStudyReader({ questions, index, answers, revealedQuestio
     question, questions, index, selectedId: answers[question.id], answers, bookmarks, onChoose, onClear, heading, tool, onToolChange: setTool,
     reveal: revealedQuestionIds.has(question.id),
     onAnswerVisibilityChange: (visible: boolean) => onRevealChange(question.id, visible),
-    revealedQuestionIds,
+    revealedQuestionIds, relatedLearning,
     annotation: annotations[question.id] ?? emptyAnnotation, onSave: (annotation) => onSave(question.id, annotation), move,
   }}/>;
 }
 
-function QuestionStudyCard({ question, questions, index, selectedId, answers, bookmarks, annotation, onSave, onChoose, onClear, heading, move, tool, onToolChange, reveal, revealedQuestionIds, onAnswerVisibilityChange }: {
+function QuestionStudyCard({ question, questions, index, selectedId, answers, bookmarks, annotation, onSave, onChoose, onClear, heading, move, tool, onToolChange, reveal, revealedQuestionIds, onAnswerVisibilityChange, relatedLearning }: {
   question: PracticeQuestion;
   questions: PracticeQuestion[];
   index: number;
@@ -189,8 +194,10 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   reveal: boolean;
   revealedQuestionIds: ReadonlySet<string>;
   onAnswerVisibilityChange: (visible: boolean) => void;
+  relatedLearning?: ReactNode;
 }) {
-  const [selection, setSelection] = useState<QuestionHighlight>();
+  const questionLanguage = useContext(QuestionLanguageContext);
+  const [selection, setSelection] = useState<{ range: QuestionHighlight; preference: string }>();
   const [clipboardMessage, setClipboardMessage] = useState("");
   const reader = useRef<HTMLElement>(null);
   const marked = new Set(bookmarks.ids);
@@ -200,19 +207,22 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   useEffect(() => {
     function capture() {
       const range = reader.current && readSelection(reader.current);
-      if (range) setSelection(range);
+      if (range) setSelection({ range, preference: questionLanguage });
     }
     document.addEventListener("selectionchange", capture);
     return () => document.removeEventListener("selectionchange", capture);
-  }, []);
+  }, [questionLanguage]);
 
   async function copyQuestion() {
-    const options = question.options.map(({ id, text }, index) =>
-      `${String.fromCharCode(65 + index)}. ${text}${correctOptions(question).includes(id) ? " (đáp án trong bộ luyện tập)" : ""}`);
+    const { language, translatedOptions, showOriginal } = getDisplayedQuestion(question, questionLanguage);
+    const options = question.options.map((option, index) => {
+      const translation = language && translatedOptions && !showOriginal ? getOptionTranslation(question, option, language) : undefined;
+      return `${String.fromCharCode(65 + index)}. ${translation ?? option.text}${correctOptions(question).includes(option.id) ? " (đáp án trong bộ luyện tập)" : ""}`;
+    });
     try {
       await navigator.clipboard.writeText([
         "Giải thích câu hỏi sau bằng tiếng Việt và nêu lý do loại từng lựa chọn.",
-        question.prompt,
+        getQuestionPrompt(question, questionLanguage),
         ...options,
       ].join("\n\n"));
       setClipboardMessage("Đã sao chép câu hỏi.");
@@ -229,9 +239,8 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
         </Button>
       </div>
       <a href="#question-study-tools" className="question-tool-jump mt-2 inline-block text-sm text-accent-ink underline">Dịch, tô sáng và ghi chú</a>
-      <h3 ref={heading} tabIndex={-1} className="mt-3 select-text whitespace-pre-line text-lg font-semibold leading-relaxed" lang="en">
-        <MarkedQuestionText text={question.prompt} field="prompt" highlights={annotation.highlights}/>
-      </h3>
+      <QuestionPrompt question={question} highlights={annotation.highlights} headingRef={heading}
+        className="mt-3 select-text whitespace-pre-line text-lg font-semibold leading-relaxed"/>
       <OptionList question={question} selected={selectedId} onSelect={(id) => onChoose(question, id)}
         revealAnswer={reveal} highlights={annotation.highlights}/>
       {reveal && selectedId && <p role="status" className="mt-3 text-sm font-semibold">
@@ -251,9 +260,10 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
         </>}
         {clipboardMessage && <p role="status" className="mt-2">{clipboardMessage}</p>}
       </details>}
+      {relatedLearning}
     </article>
     <aside className="space-y-4">
-      <QuestionTools question={question} selection={selection} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
+      <QuestionTools question={question} selection={selection?.preference === questionLanguage ? selection.range : undefined} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
       <nav className="hub-panel question-tools" aria-label="Chuyển đến câu ôn tập">
         <h3 className="font-semibold">Danh sách câu hỏi</h3>
         <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.length > 0 && ` · Đúng ${correct}/${reviewed.length} câu đã xem`}</p>

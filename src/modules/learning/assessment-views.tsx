@@ -1,28 +1,55 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { Certification, ExamResult, LearningMaterial, QuestionAnnotation } from "../certifications/domain";
+import { getLearningDocumentUrl } from "./content-registry";
+import { QuestionConnections, ReturnToQuestion } from "./connection-actions";
+import type { LearningConnections } from "./learning-connections";
+import type { LabContentInput } from "./content-customizations";
+import { LabContentEditor } from "./lab-content-editor";
+import { LearningMarkdown } from "./learning-markdown";
 import { LabMaterials } from "../materials/lab-materials";
 import type { NewMaterialInput } from "../materials/material-form";
 import { groupLabsByModule, isAnswerCorrect, isQuestionAnswered, scoreQuestions, toggleQuestionAnswer } from "./saa-data";
 import type { LearningLab, PracticeQuestion, QuizAnswers } from "./saa-data";
-import type { NavigationTarget } from "./workspace-navigation";
+import type { NavigationTarget, PracticeScope, QuestionLocation } from "./workspace-navigation";
+import { foldSearchText } from "./workspace-navigation";
 import { randomizeQuestions } from "./quiz-session";
 import { Button } from "@/components/hub-ui";
-import { MarkedQuestionText, OptionList, QuestionExplanation } from "./question-options";
+import { OptionList, QuestionExplanation, QuestionPrompt } from "./question-options";
 import { QuestionStudyReader } from "./question-study-reader";
 
-export function LabsView({ labs, questions, materials, completedLabIds, toggleLab, onNavigate, onUpload, onLink }: {
+export function LabsView({ certificationId, labs, connections, materials, completedLabIds, targetLabId, returnToQuestion, restorableLabIds, toggleLab, onNavigate, onUpload, onLink, onSaveLab, onResetLab }: {
+  certificationId: string;
   labs: LearningLab[];
-  questions: PracticeQuestion[];
+  connections: LearningConnections;
   materials: LearningMaterial[];
   completedLabIds: string[];
+  targetLabId?: string;
+  returnToQuestion?: QuestionLocation;
+  restorableLabIds: Set<string>;
   toggleLab: (id: string) => void;
   onNavigate: (target: NavigationTarget) => void;
   onUpload: (input: NewMaterialInput, labId: string) => Promise<void>;
   onLink: (id: string, labId?: string, previousLabId?: string) => Promise<void>;
+  onSaveLab: (id: string, value: LabContentInput) => Promise<void>;
+  onResetLab: (id: string) => Promise<void>;
 }) {
   const labGroups = useMemo(() => groupLabsByModule(labs), [labs]);
   const availableMaterials = materials.filter(({ labId }) => !labId);
+  const [editingLab, setEditingLab] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+
+  function openEditor(id: string) {
+    setMessage("");
+    setEditingLab(id);
+  }
+
+  async function saveLab(id: string, data: LabContentInput) {
+    await onSaveLab(id, data);
+    setEditingLab(null);
+    setMessage("Đã lưu lab.");
+  }
+
   return (
   <div className="space-y-5">
     <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
@@ -30,8 +57,13 @@ export function LabsView({ labs, questions, materials, completedLabIds, toggleLa
         <h2 className="text-xl font-bold">Bài thực hành theo module</h2>
         <p className="mt-1 text-sm text-muted">Bài lab và tiến độ được phân tách theo từng chứng chỉ.</p>
       </div>
-      <span className="text-sm text-muted">{completedLabIds.length}/{labs.length} hoàn thành</span>
+      <div className="hub-actions">
+        <span className="text-sm text-muted">{completedLabIds.length}/{labs.length} hoàn thành</span>
+        <Button icon="plus" variant="primary" disabled={editingLab !== null} onClick={() => openEditor("new")}>Thêm lab</Button>
+      </div>
     </div>
+    {message && <p role="status" className="text-sm text-success">{message}</p>}
+    {editingLab === "new" && <LabContentEditor onCancel={() => setEditingLab(null)} onSave={(data) => saveLab(crypto.randomUUID(), data)}/>}
     {labGroups.length > 0 ? labGroups.map((group) => (
       <section key={`${group.trackId}:${group.moduleCode}`} className="space-y-3">
         <div className="flex flex-col justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center">
@@ -44,7 +76,9 @@ export function LabsView({ labs, questions, materials, completedLabIds, toggleLa
         <div className="space-y-4">
           {group.labs.map((lab) => {
             const done = completedLabIds.includes(lab.id);
-            const linkedQuestions = questions.filter((question) => lab.relatedQuestionIds.includes(question.id));
+            const practiceCount = connections.questionsByLab.get(lab.id)?.length ?? 0;
+            const relatedLessons = connections.lessonsByLab.get(lab.id) ?? [];
+            const hasConnections = practiceCount > 0 || relatedLessons.length > 0;
             return (
               <article key={lab.id} id={`hub-item-${lab.id}`} tabIndex={-1} className="rounded-xl border border-line bg-surface p-5 md:p-6">
           <div className="flex flex-col justify-between gap-4 md:flex-row">
@@ -55,51 +89,62 @@ export function LabsView({ labs, questions, materials, completedLabIds, toggleLa
                 {lab.sourceType === "community-reference" && <span className="rounded-full bg-info-soft px-2.5 py-1 text-[11px] text-info">Tham khảo lab cộng đồng · bản tóm lược</span>}
                 {done && <span className="rounded-full bg-success-soft px-2.5 py-1 text-[11px] text-success">Đã hoàn thành</span>}
               </div>
-              <p className="mt-2 text-sm text-accent-ink">{lab.domain} · {lab.duration}</p>
+              <p className="mt-2 text-sm text-accent-ink">{[lab.domain, lab.duration].filter(Boolean).join(" · ")}</p>
               <p className="mt-2 text-xs text-muted">
                 Track: <span className="text-ink">{lab.trackName}</span>
                 {" · "}Module: <span className="text-ink">{lab.moduleCode} · {lab.moduleName}</span>
               </p>
-              <p className="mt-1 text-xs leading-5 text-dim">
-                Dịch vụ: {lab.services.join(", ")}
-                {lab.region ? ` · Region gợi ý: ${lab.region}` : ""}
-              </p>
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-ink">{lab.objective}</p>
+              {(lab.services.length > 0 || lab.region) && <p className="mt-1 text-xs leading-5 text-dim">
+                {[lab.services.length ? `Dịch vụ hoặc công cụ: ${lab.services.join(", ")}` : "", lab.region ? `Khu vực gợi ý: ${lab.region}` : ""].filter(Boolean).join(" · ")}
+              </p>}
+              <p className="mt-3 max-w-3xl whitespace-pre-line text-sm leading-6 text-ink">{lab.objective}</p>
+              {returnToQuestion && targetLabId === lab.id && <div className="mt-2"><ReturnToQuestion target={returnToQuestion} onNavigate={onNavigate}/></div>}
             </div>
-            <button
+            <div className="hub-actions h-fit shrink-0">
+              <Button disabled={editingLab !== null} aria-expanded={editingLab === lab.id} onClick={() => openEditor(lab.id)}>Sửa lab</Button>
+              <button
               type="button"
               aria-pressed={done}
                     onClick={() => toggleLab(lab.id)}
               className={`h-fit shrink-0 rounded-lg px-4 py-2 text-sm font-medium ${done ? "border border-line-strong text-ink hover:border-danger-line hover:text-danger" : "bg-action text-white hover:bg-action-hover"}`}
             >
               {done ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu hoàn thành"}
-            </button>
+              </button>
+            </div>
           </div>
+          {editingLab === lab.id && <LabContentEditor lab={lab} onCancel={() => setEditingLab(null)} onSave={(data) => saveLab(lab.id, data)}
+            onReset={restorableLabIds.has(lab.id) ? async () => {
+              await onResetLab(lab.id);
+              setEditingLab(null);
+              setMessage("Đã khôi phục lab.");
+            } : undefined}/>}
           {lab.costNote && <p className="mt-4 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">Lưu ý chi phí: {lab.costNote}</p>}
-          <div className={`mt-5 grid gap-5 ${linkedQuestions.length ? "lg:grid-cols-[1fr_0.9fr]" : ""}`}>
-            <div className="rounded-lg border border-line bg-surface-muted p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-dim">Tình huống</p>
-              <p className="mt-2 text-sm leading-6 text-ink">{lab.scenario}</p>
-              <ol className="mt-4 space-y-3">
+          <div className={`mt-5 grid gap-5 ${hasConnections ? "lg:grid-cols-[1fr_0.9fr]" : ""}`}>
+            <div className="min-w-0 rounded-lg border border-line bg-surface-muted p-4">
+              {lab.scenario && <>
+                <p className="text-xs font-semibold uppercase tracking-wide text-dim">Tình huống</p>
+                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink">{lab.scenario}</p>
+              </>}
+              {lab.steps.length > 0 && <ol className="mt-4 space-y-3">
                 {lab.steps.map((step, index) => (
-                  <li key={step} className="flex gap-3 text-sm leading-5 text-ink">
+                  <li key={index} className="flex gap-3 text-sm leading-5 text-ink">
                     <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-muted text-xs text-muted">{index + 1}</span>
                     {step}
                   </li>
                 ))}
-              </ol>
+              </ol>}
+              {lab.markdown?.trim() && <LearningMarkdown markdown={lab.markdown} documentUrl={getLearningDocumentUrl(certificationId, "labs", lab.id)} onNavigate={onNavigate}/>}
             </div>
-            {linkedQuestions.length > 0 && <div className="rounded-lg border border-line bg-accent-soft p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent-ink">Câu hỏi liên quan · {linkedQuestions.length}</p>
-              <p className="mt-2 text-sm leading-6 text-muted">Hoàn thành lab xong, làm các câu hỏi này để kiểm tra bạn hiểu các quyết định kiến trúc.</p>
-              <ul className="mt-3 space-y-2">
-                {linkedQuestions.map((question) => (
-                  <li key={question.id} className="rounded-md bg-surface-muted px-3 py-2 text-xs leading-5 text-ink">{question.prompt}</li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => onNavigate({ section: "practice", itemId: linkedQuestions[0]?.id })} className="mt-4 text-sm font-medium text-accent-ink hover:text-accent-ink">
-                Sang phần câu hỏi →
-              </button>
+            {hasConnections && <div className="space-y-3 rounded-lg border border-line bg-accent-soft p-4">
+              {relatedLessons.length > 0 && <details className="question-filters">
+                <summary>Lý thuyết liên quan · {relatedLessons.length} bài</summary>
+                <ul className="mt-2 space-y-1">{relatedLessons.map((lesson) => (
+                  <li key={lesson.id}><Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })}>{lesson.title}</Button></li>
+                ))}</ul>
+              </details>}
+              {practiceCount > 0 && <Button variant="primary" icon="practice" onClick={() => onNavigate({ section: "practice", practiceScope: { kind: "lab", id: lab.id } })}>
+                Luyện {practiceCount} câu theo lab
+              </Button>}
             </div>}
           </div>
           <LabMaterials title={lab.title} materials={materials.filter(({ labId }) => labId === lab.id)} availableMaterials={availableMaterials}
@@ -111,11 +156,10 @@ export function LabsView({ labs, questions, materials, completedLabIds, toggleLa
           })}
         </div>
       </section>
-    )) : (
+    )) : editingLab !== "new" && (
       <article className="rounded-xl border border-dashed border-line-strong p-8 text-center">
         <h3 className="font-semibold">Chưa có lab cho chứng chỉ này</h3>
-        <p className="mt-2 text-sm text-dim">Tạo module và lưu tài liệu tham khảo; nội dung tách riêng theo chứng chỉ.</p>
-        <button type="button" onClick={() => onNavigate({ section: "materials" })} className="mt-4 rounded-lg bg-action px-4 py-2 text-sm font-medium text-white">Thêm tài liệu</button>
+        <p className="mt-2 text-sm text-dim">Bấm Thêm lab để viết tình huống và các bước thực hành.</p>
       </article>
     )}
   </div>
@@ -124,9 +168,11 @@ export function LabsView({ labs, questions, materials, completedLabIds, toggleLa
 
 const studyPageSize = 10;
 
-export function PracticeView({ labs, questions, practiceAnswers, questionModuleFilter, setQuestionModuleFilter, setPracticeAnswers, bookmarks, questionAnnotations, saveQuestionAnnotation, targetQuestionId, onNavigate }: {
+export function PracticeView({ labs, questions, connections, scope, practiceAnswers, questionModuleFilter, setQuestionModuleFilter, setPracticeAnswers, bookmarks, questionAnnotations, saveQuestionAnnotation, targetQuestionId, openQuestionReader, onNavigate }: {
   labs: LearningLab[];
   questions: PracticeQuestion[];
+  connections: LearningConnections;
+  scope?: { selection: PracticeScope; title: string; returnTarget: NavigationTarget };
   practiceAnswers: QuizAnswers;
   questionModuleFilter: string;
   setQuestionModuleFilter: (value: string) => void;
@@ -135,19 +181,20 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   questionAnnotations: Record<string, QuestionAnnotation>;
   saveQuestionAnnotation: (id: string, annotation: QuestionAnnotation) => void;
   targetQuestionId?: string;
+  openQuestionReader?: boolean;
   onNavigate: (target: NavigationTarget) => void;
 }) {
   const [markedOnly, setMarkedOnly] = useState(false);
   const [shuffledQuestions, setShuffledQuestions] = useState<PracticeQuestion[]>();
   const [reviewAnswers, setReviewAnswers] = useState<QuizAnswers>();
-  const [singleQuestion, setSingleQuestion] = useState(false);
-  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [singleQuestion, setSingleQuestion] = useState(Boolean(scope || openQuestionReader));
+  const [currentQuestion, setCurrentQuestion] = useState(() => Math.max(0, questions.findIndex(({ id }) => id === targetQuestionId)));
   const [readerSession, setReaderSession] = useState(0);
   const [revealedQuestionIds, setRevealedQuestionIds] = useState(() => new Set<string>());
   const [topic, setTopic] = useState("");
   const [collection, setCollection] = useState("");
   const [query, setQuery] = useState("");
-  const [randomStudySize, setRandomStudySize] = useState(53);
+  const [randomStudySize, setRandomStudySize] = useState(scope ? 10 : 53);
   const [pageIndex, setPageIndex] = useState(() => Math.max(0, Math.floor(
     questions.findIndex(({ id }) => id === targetQuestionId) / studyPageSize,
   )));
@@ -157,11 +204,13 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   const studyQuestions = markedOnly ? markedQuestions : questions;
   const topics = [...new Set(questions.map(({ domain }) => domain))];
   const collections = [...new Set(questions.flatMap((question) => question.collection ? [question.collection] : []))];
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = foldSearchText(query.trim());
   function matches(question: PracticeQuestion) {
     return (!topic || topic === question.domain) && (!collection || collection === question.collection) && (!normalizedQuery ||
-      [question.id, question.domain, question.prompt, ...question.options.map(({ text }) => text)]
-        .some((text) => text.toLocaleLowerCase().includes(normalizedQuery)));
+      [question.id, question.domain, ...(question.keywords ?? []), question.prompt, question.promptVi,
+        ...question.options.flatMap(({ text, translationVi }) => [text, translationVi]),
+        ...Object.values(question.translations ?? {}).flatMap(({ prompt, options }) => [prompt, ...Object.values(options)])]
+        .some((text) => text && foldSearchText(text).includes(normalizedQuery)));
   }
   const filteredQuestions = bookmarks ? studyQuestions.filter(matches) : studyQuestions;
   const sampleSize = Math.min(randomStudySize, filteredQuestions.length);
@@ -172,13 +221,19 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   const activeQuestions = bookmarks
     ? (shuffledQuestions ?? filteredQuestions).filter((question) => (!markedOnly || markedIds.has(question.id)) && matches(question))
     : questionModuleFilter === "all" ? questions : questions.filter((question) =>
-      labs.some((lab) => lab.moduleCode === questionModuleFilter && lab.relatedQuestionIds.includes(question.id)));
+      connections.byQuestion.get(question.id)?.labs.some((lab) => lab.moduleCode === questionModuleFilter));
   const pageCount = Math.ceil(activeQuestions.length / studyPageSize);
   const page = Math.min(pageIndex, Math.max(0, pageCount - 1));
   const start = bookmarks ? page * studyPageSize : 0;
   const visibleQuestions = bookmarks ? activeQuestions.slice(start, start + studyPageSize) : activeQuestions;
   const readerIndex = Math.min(currentQuestion, Math.max(0, activeQuestions.length - 1));
+  const readerQuestion = activeQuestions[readerIndex];
   const answers = reviewAnswers ?? practiceAnswers;
+
+  function renderQuestionConnections(question: PracticeQuestion) {
+    return <QuestionConnections related={connections.byQuestion.get(question.id)}
+      from={{ section: "practice", itemId: question.id, practiceScope: scope?.selection }} onNavigate={onNavigate}/>;
+  }
 
   function changeScope(onlyMarked: boolean) {
     setMarkedOnly(onlyMarked);
@@ -258,6 +313,14 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   <div className={bookmarks && singleQuestion ? "question-study-workspace" : "hub-reading-column"}>
     <div className="mb-5">
       <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">Ngân hàng câu hỏi</h2>
+      {scope && <section className="hub-panel mt-3 space-y-2" aria-label="Phạm vi luyện tập">
+        <h3 className="font-semibold">{scope.title}</h3>
+        <p className="text-sm text-muted">{questions.filter((question) => isQuestionAnswered(question, practiceAnswers[question.id])).length}/{questions.length} câu đã trả lời</p>
+        <div className="hub-actions">
+          <Button onClick={() => onNavigate(scope.returnTarget)}>Quay lại nội dung</Button>
+          <Button variant="quiet" onClick={() => onNavigate({ section: "practice" })}>Xem toàn bộ ngân hàng</Button>
+        </div>
+      </section>}
       {bookmarks ? <>
         <div className="hub-actions mt-4" role="group" aria-label="Danh sách ôn tập">
           <Button variant={markedOnly ? "secondary" : "primary"} aria-pressed={!markedOnly} onClick={() => changeScope(false)}>Tất cả câu ({questions.length})</Button>
@@ -334,17 +397,17 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
         </div>
       </>}
     </div>
-    {bookmarks && singleQuestion && activeQuestions.length ? (
+    {bookmarks && singleQuestion && readerQuestion ? (
       <QuestionStudyReader key={readerSession} questions={activeQuestions} index={readerIndex}
         answers={answers} revealedQuestionIds={revealedQuestionIds} onRevealChange={setPracticeReveal}
         bookmarks={bookmarks} annotations={questionAnnotations} onMove={setCurrentQuestion}
+        relatedLearning={revealedQuestionIds.has(readerQuestion.id) && renderQuestionConnections(readerQuestion)}
         onChoose={choosePracticeAnswer} onClear={clearPracticeAnswer} onSave={saveQuestionAnnotation}/>
     ) : visibleQuestions.length > 0 ? visibleQuestions.map((question, index) => {
       const selected = answers[question.id];
       const correct = isAnswerCorrect(question, selected);
       const reveal = bookmarks ? revealedQuestionIds.has(question.id) : Boolean(selected);
       const highlights = questionAnnotations[question.id]?.highlights;
-      const linkedLabs = labs.filter((lab) => lab.relatedQuestionIds.includes(question.id));
       return (
         <article key={question.id} id={`hub-item-${question.id}`} tabIndex={-1} className="mb-4 rounded-xl border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -359,14 +422,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
               }}
             >{markedIds.has(question.id) ? "Bỏ đánh dấu" : "Đánh dấu câu"}</Button>}
           </div>
-          <h3 className="mt-3 whitespace-pre-line text-base font-medium leading-7"><MarkedQuestionText text={question.prompt} field="prompt" highlights={highlights}/></h3>
-          {linkedLabs.length > 0 && (
-            <p className="mt-2 text-xs leading-5 text-dim">
-              {linkedLabs.map((lab) => `Track ${lab.trackName} · Module ${lab.moduleCode}`).join(" | ")}
-              {" · Lab: "}{linkedLabs.map((lab) => lab.title).join(", ")}
-              {question.origin === "lab-derived" ? " · Câu hỏi biên soạn từ lab" : ""}
-            </p>
-          )}
+          <QuestionPrompt question={question} highlights={highlights} className="mt-3 whitespace-pre-line text-base font-medium leading-7"/>
           <OptionList
             question={question}
             selected={selected}
@@ -390,6 +446,7 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
             </div>
           )}
           {bookmarks && reveal && question.explanation && <div className="mt-4"><QuestionExplanation question={question}/></div>}
+          {reveal && renderQuestionConnections(question)}
         </article>
       );
     }) : bookmarks && (topic || collection || query.trim()) ? (
@@ -415,9 +472,9 @@ export function PracticeView({ labs, questions, practiceAnswers, questionModuleF
   );
 }
 
-export function ExamView({ activeCertification, canImportBank, durationSeconds, shuffleOptions, examQuestionCount, examSizes, examHistory, examStartedAt, examSubmitted, examQuestions, examAnswers, setExamAnswers, markedForReview, setMarkedForReview, startExam, submitExam, resetExam, openExamReview, questionAnnotations, onNavigate }: {
+export function ExamView({ activeCertification, connections, durationSeconds, shuffleOptions, examQuestionCount, examSizes, examHistory, examStartedAt, examSubmitted, examQuestions, examAnswers, setExamAnswers, markedForReview, setMarkedForReview, startExam, submitExam, resetExam, openExamReview, questionAnnotations, onNavigate }: {
   activeCertification: Certification;
-  canImportBank: boolean;
+  connections: LearningConnections;
   durationSeconds: number | null;
   shuffleOptions?: boolean;
   examQuestionCount: number;
@@ -454,9 +511,9 @@ export function ExamView({ activeCertification, canImportBank, durationSeconds, 
       examQuestionCount === 0 ? (
         <article className="rounded-2xl border border-dashed border-line-strong p-8 text-center">
           <h2 className="text-xl font-semibold">Chưa có nội dung thi thử</h2>
-          <p className="mt-2 text-sm leading-6 text-dim">{canImportBank ? "Nhập ngân hàng câu hỏi SAA-C03 để tạo đề mô phỏng." : `Chỉ bắt đầu mô phỏng khi có câu hỏi được biên soạn cho ${activeCertification.name}.`}</p>
-          <button type="button" onClick={() => onNavigate({ section: canImportBank ? "practice" : "materials" })}
-            className="mt-4 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white">{canImportBank ? "Mở phần nhập ngân hàng" : "Thêm tài liệu"}</button>
+          <p className="mt-2 text-sm leading-6 text-dim">Chỉ bắt đầu mô phỏng khi có câu hỏi được biên soạn cho {activeCertification.name}.</p>
+          <button type="button" onClick={() => onNavigate({ section: "materials" })}
+            className="mt-4 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white">Thêm tài liệu</button>
         </article>
       ) : (
         <article className="rounded-2xl border border-line bg-surface p-6 md:p-8">
@@ -536,7 +593,7 @@ export function ExamView({ activeCertification, canImportBank, durationSeconds, 
                   </button>
                 )}
               </div>
-              <h3 className="mt-3 whitespace-pre-line text-sm font-medium leading-6"><MarkedQuestionText text={question.prompt} field="prompt" highlights={annotation?.highlights}/></h3>
+              <QuestionPrompt question={question} highlights={annotation?.highlights} className="mt-3 whitespace-pre-line text-sm font-medium leading-6"/>
               <OptionList
                 question={question}
                 selected={selected}
@@ -545,6 +602,7 @@ export function ExamView({ activeCertification, canImportBank, durationSeconds, 
                 highlights={annotation?.highlights}
               />
               {examSubmitted && question.explanation && <div className="mt-3"><QuestionExplanation question={question}/></div>}
+              {examSubmitted && <QuestionConnections related={connections.byQuestion.get(question.id)} from={{ section: "exam", itemId: question.id }} onNavigate={onNavigate}/>}
               {annotation?.note && <details className="mt-3 rounded-lg bg-surface-muted p-3 text-sm">
                 <summary className="cursor-pointer font-semibold">Ghi chú cá nhân</summary>
                 <p className="mt-2 whitespace-pre-wrap break-words">{annotation.note}</p>

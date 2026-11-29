@@ -5,7 +5,9 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import type { Certification } from "../certifications/domain";
 import type { LearningLab } from "./saa-data";
-import type { TheoryModule } from "./domain";
+import { LessonPracticeActions } from "./connection-actions";
+import type { LearningConnections } from "./learning-connections";
+import type { TheoryLesson, TheoryModule } from "./domain";
 import { getLessonNote } from "./domain";
 import type { NavigationTarget } from "./workspace-navigation";
 import { Button, EmptyState, Icon } from "@/components/hub-ui";
@@ -20,7 +22,9 @@ type TheorySectionProps = {
   completedLessonIds: string[];
   notes: Record<string, string>;
   labs: LearningLab[];
-  onModulesChange: (modules: TheoryModule[]) => void;
+  connections: LearningConnections;
+  onAddModule: (module: TheoryModule) => void;
+  onAddLesson: (moduleId: string, lesson: TheoryLesson) => void;
   onCompletedLessonIdsChange: (lessonIds: string[]) => void;
   onNoteChange: (lessonId: string, value: string) => void;
   onNavigate: (target: NavigationTarget) => void;
@@ -33,13 +37,14 @@ export function TheorySection({
   completedLessonIds,
   notes,
   labs,
-  onModulesChange,
+  connections,
+  onAddModule,
+  onAddLesson,
   onCompletedLessonIdsChange,
   onNoteChange,
   onNavigate,
 }: TheorySectionProps) {
   const selectedModule = modules.find((module) => module.id === selectedId || module.lessons.some((lesson) => lesson.id === selectedId)) ?? modules[0];
-  const [activeLessonId, setActiveLessonId] = useState(selectedModule?.lessons.find((lesson) => lesson.id === selectedId)?.id ?? selectedModule?.lessons[0]?.id ?? "");
   const [expandedModuleIds, setExpandedModuleIds] = useState(selectedModule ? [selectedModule.id] : []);
   const [showModuleForm, setShowModuleForm] = useState(false);
   const [newModuleTitle, setNewModuleTitle] = useState("");
@@ -51,7 +56,8 @@ export function TheorySection({
   const [formError, setFormError] = useState("");
 
   const allLessons = useMemo(() => modules.flatMap((module) => module.lessons), [modules]);
-  const activeLesson = allLessons.find((lesson) => lesson.id === activeLessonId) ?? allLessons[0];
+  const activeLesson = selectedModule?.lessons.find((lesson) => lesson.id === selectedId) ?? selectedModule?.lessons[0] ?? allLessons[0];
+  const relatedLabs = labs.filter((lab) => activeLesson?.relatedLabIds.includes(lab.id));
   const activeModule = modules.find((module) => module.lessons.some((lesson) => lesson.id === activeLesson?.id));
   const completedCount = allLessons.filter((lesson) => completedLessonIds.includes(lesson.id)).length;
   const progress = allLessons.length === 0 ? 0 : Math.round((completedCount / allLessons.length) * 100);
@@ -68,7 +74,7 @@ export function TheorySection({
       ...parsed.data,
       lessons: [],
     };
-    onModulesChange([...modules, newModule]);
+    onAddModule(newModule);
     setExpandedModuleIds((current) => [...current, newModule.id]);
     setNewModuleTitle("");
     setNewModuleSummary("");
@@ -87,19 +93,11 @@ export function TheorySection({
     const lesson = {
       id: crypto.randomUUID(),
       ...parsed.data,
-      objective: "Thêm mục tiêu học tập của bạn vào ghi chú bài học.",
+      objective: "",
       relatedLabIds: newLessonLabId ? [newLessonLabId] : [],
     };
-    onModulesChange(modules.map((module) => module.id === moduleId
-      ? { ...module, lessons: [...module.lessons, lesson] }
-      : module));
-    setActiveLessonId(lesson.id);
-    setExpandedModuleIds((current) => current.includes(moduleId) ? current : [...current, moduleId]);
-    setNewLessonTitle("");
-    setNewLessonDuration("30");
-    setNewLessonLabId("");
-    setNewLessonModuleId("");
-    setFormError("");
+    onAddLesson(moduleId, lesson);
+    onNavigate({ section: "theory", itemId: lesson.id });
   }
 
   function toggleLessonCompleted(lessonId: string) {
@@ -212,45 +210,37 @@ export function TheorySection({
                   <h2 className="mt-2 text-xl font-bold">{activeLesson.title}</h2>
                   <p className="mt-2 text-sm text-muted">Thời lượng gợi ý: {activeLesson.durationMinutes} phút</p>
                 </div>
-                <button type="button" aria-pressed={completedLessonIds.includes(activeLesson.id)} onClick={() => toggleLessonCompleted(activeLesson.id)} className={`rounded-lg px-3 py-2 text-sm font-medium ${completedLessonIds.includes(activeLesson.id) ? "border border-success-line bg-success-soft text-success" : "bg-action text-white hover:bg-action-hover"}`}>
-                  {completedLessonIds.includes(activeLesson.id) ? "✓ Đã hoàn thành" : "Đánh dấu hoàn thành"}
-                </button>
+                <div className="hub-actions">
+                  <Button onClick={() => onNavigate({ section: "theory", itemId: activeLesson.id })}>Mở bài lý thuyết</Button>
+                  <Button aria-pressed={completedLessonIds.includes(activeLesson.id)} onClick={() => toggleLessonCompleted(activeLesson.id)}>
+                    {completedLessonIds.includes(activeLesson.id) ? "Đã hoàn thành" : "Đánh dấu hoàn thành"}
+                  </Button>
+                </div>
               </div>
 
               <div className="mt-5 rounded-lg border border-line bg-surface-muted p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-dim">Mục tiêu học tập</p>
-                <p className="mt-2 text-sm leading-6 text-ink">{activeLesson.objective}</p>
+                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-ink">{activeLesson.objective || "Bài học này chưa có mục tiêu."}</p>
               </div>
 
               <label className="mt-5 block text-sm font-semibold">
-                Nội dung lý thuyết / ghi chú của bạn
+                Ghi chú của bạn
                 <textarea
                   value={getLessonNote(notes, activeLesson.id)}
                   onChange={(event) => onNoteChange(activeLesson.id, event.target.value)}
                   rows={9}
                   maxLength={50000}
-                  placeholder="Tự nhập nội dung được phép sử dụng, ghi chú, ví dụ hoặc liên kết tài liệu cho bài học này..."
+                  placeholder="Ghi lại ví dụ hoặc điểm cần ôn lại…"
                   className="mt-2 w-full resize-y rounded-lg border border-line-strong bg-surface-muted p-4 text-sm leading-6 text-ink outline-none placeholder:text-dim focus:border-accent"
                 />
                 <span className="mt-1 block text-xs font-normal text-dim">Lưu trên thiết bị này bằng IndexedDB; hãy xuất backup để chuyển sang thiết bị khác.</span>
               </label>
 
-              {activeLesson.relatedLabIds.length > 0 && (
-                <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-dim">Liên kết thực hành</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {activeLesson.relatedLabIds.flatMap((labId) => {
-                      const lab = labs.find((item) => item.id === labId);
-                      return lab ? [(
-                        <div key={labId} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-muted px-3 py-2">
-                          <span className="text-sm text-ink">{lab.title}</span>
-                          <Button variant="quiet" onClick={() => onNavigate({ section: "labs", itemId: lab.id })}>Mở lab</Button>
-                          {lab.relatedQuestionIds.length > 0 && <Button variant="quiet" onClick={() => onNavigate({ section: "practice", itemId: lab.relatedQuestionIds[0] })}>{lab.relatedQuestionIds.length} câu hỏi</Button>}
-                        </div>
-                      )] : [];
-                    })}
-                  </div>
-                </div>
+              {(relatedLabs.length > 0 || connections.questionsByLesson.has(activeLesson.id)) && (
+                <section className="lesson-practice">
+                  <h3 className="font-semibold">Luyện tập và lab</h3>
+                  <LessonPracticeActions lesson={activeLesson} labs={relatedLabs} connections={connections} onNavigate={onNavigate}/>
+                </section>
               )}
             </article>
           ) : !newLessonModuleId && modules.length > 0 ? (
