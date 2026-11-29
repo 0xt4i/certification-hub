@@ -137,6 +137,28 @@ export class IndexedDbCertificationRepository implements CertificationRepository
     });
   }
 
+  async seedQuestionBookmarks(state: CertificationWorkspaceState, key: string, ids: string[]): Promise<string[]> {
+    const database = await this.openDatabase();
+    const transaction = database.transaction(["workspaces", "settings"], "readwrite");
+    const complete = transactionResult(transaction);
+    const workspaces = transaction.objectStore("workspaces");
+    const settings = transaction.objectStore("settings");
+    const [current, marker] = await Promise.all([
+      getRecord<CertificationWorkspaceState>(workspaces, state.certificationId),
+      getRecord<SettingRecord>(settings, key),
+    ]);
+    const bookmarks = (current ?? state).bookmarkedQuestionIds ?? [];
+    if (marker) {
+      await complete;
+      return bookmarks;
+    }
+    const merged = [...new Set([...bookmarks, ...ids])];
+    workspaces.put({ ...(current ?? state), bookmarkedQuestionIds: merged, updatedAt: new Date().toISOString() });
+    settings.put({ key, value: "complete" } satisfies SettingRecord);
+    await complete;
+    return merged;
+  }
+
   async listNotes(certificationId: string): Promise<LearningNote[]> {
     return this.withStore("notes", "readonly", (store) =>
       getRecords<LearningNote>(store.index("byCertificationId"), certificationId));

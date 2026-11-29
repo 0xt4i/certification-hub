@@ -40,6 +40,7 @@ export interface CertificationRepository {
   saveCertification(certification: Certification): Promise<void>;
   getWorkspaceState(certificationId: string): Promise<CertificationWorkspaceState | undefined>;
   saveWorkspaceState(state: CertificationWorkspaceState): Promise<void>;
+  seedQuestionBookmarks(state: CertificationWorkspaceState, key: string, ids: string[]): Promise<string[]>;
   listNotes(certificationId: string): Promise<LearningNote[]>;
   saveNote(note: LearningNote): Promise<void>;
   listMaterials(certificationId: string): Promise<LearningMaterial[]>;

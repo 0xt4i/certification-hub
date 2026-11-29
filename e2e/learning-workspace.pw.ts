@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { builtInCertifications, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
 import architectQuestions from "../public/question-banks/anthropic-ccar-f.json";
 import claudeQuestions from "../public/question-banks/anthropic-ccdv-f.json";
+import { ccdvDefaultBookmarks } from "../src/modules/learning/ccdv-bookmarks";
 import saaQuestions from "../public/question-banks/aws-saa-c03.json";
 import { saaTheoryModules } from "../src/modules/learning/saa-theory";
 
@@ -475,25 +476,28 @@ test("Claude study supports the entire bank, saved bookmarks and fresh shuffled 
   const bank = page.locator('article[id^="hub-item-"]');
   await expect(page.getByRole("button", { name: "Tất cả câu (95)", exact: true })).toBeVisible();
   await expect(bank.first().getByRole("heading")).toHaveText(claudeQuestions[0].prompt);
-  await bank.first().getByRole("button", { name: "Đánh dấu câu", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Đã đánh dấu (28)", exact: true })).toBeVisible();
+  await bank.first().getByRole("button", { name: "Bỏ đánh dấu", exact: true }).press("Enter");
   const visited = [];
   for (let index = 0; index < 10; index += 1) {
     visited.push(...await bank.locator("h3").allTextContents());
     if (index < 9) await page.getByRole("button", { name: "Trang sau", exact: true }).first().click();
   }
   expect(visited).toEqual(claudeQuestions.map(({ prompt }) => prompt));
-  await bank.last().getByRole("button", { name: "Đánh dấu câu", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Đã đánh dấu (2)", exact: true })).toBeVisible();
+  const added = claudeQuestions.slice(90).find(({ id }) => !ccdvDefaultBookmarks.includes(id))!;
+  await page.locator(`#hub-item-${added.id}`).getByRole("button", { name: "Đánh dấu câu", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Đã đánh dấu (28)", exact: true })).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: "Mở ngân hàng câu hỏi" }).click();
-  await page.getByRole("button", { name: "Đã đánh dấu (2)", exact: true }).click();
-  await expect(bank.locator("h3")).toHaveText([claudeQuestions[0].prompt, claudeQuestions[94].prompt]);
+  await page.getByRole("button", { name: "Đã đánh dấu (28)", exact: true }).click();
+  const marked = claudeQuestions.filter(({ id }, index) => id === added.id || (index !== 0 && ccdvDefaultBookmarks.includes(id)));
+  await expect(bank.locator("h3")).toHaveText(marked.slice(0, 10).map(({ prompt }) => prompt));
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole("button", { name: "Trộn câu và đáp án", exact: true }).click();
-  await expect(bank.locator("h3")).toHaveText([claudeQuestions[94].prompt, claudeQuestions[0].prompt]);
-  await expect(bank.first().getByRole("button").nth(1)).toContainText(claudeQuestions[94].options[1].text);
-  const correct = claudeQuestions[94].options.find(({ id }) => id === claudeQuestions[94].correctOptionId)!;
+  await expect(bank.locator("h3")).toHaveText(marked.slice(1, 11).map(({ prompt }) => prompt));
+  await expect(bank.first().getByRole("button").nth(1)).toContainText(marked[1].options[1].text);
+  const correct = marked[1].options.find(({ id }) => id === marked[1].correctOptionId)!;
   await bank.first().getByRole("button").filter({ hasText: correct.text }).click();
   await expect(bank.first().getByText("Đáp án đúng", { exact: true })).toHaveCount(0);
   await expect(bank.first().getByRole("status")).toHaveCount(0);

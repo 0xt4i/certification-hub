@@ -2,7 +2,8 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
-import { builtInCertifications, saaCertificationId } from "../certifications/catalog";
+import { builtInCertifications, claudeDeveloperCertificationId, saaCertificationId } from "../certifications/catalog";
+import { ccdvBookmarkBatch, ccdvDefaultBookmarks } from "./ccdv-bookmarks";
 import type { Certification, CertificationWorkspaceState, ExamResult, Flashcard, LearningMaterial, QuestionAnnotation } from "../certifications/domain";
 import { customCertificationInputSchema } from "../certifications/workspace-schemas";
 import type { NewMaterialInput } from "../materials/material-form";
@@ -193,6 +194,15 @@ export function CertificationHub() {
           modules: mergeTheoryModules(getLearningContent(activeCertificationId).modules, saved?.modules ?? []),
           updatedAt: saved?.updatedAt ?? "",
         };
+        if (activeCertificationId === claudeDeveloperCertificationId && builtInBank) {
+          const available = new Set(builtInBank.map(({ id }) => id));
+          if (ccdvDefaultBookmarks.every((id) => available.has(id))) {
+            loaded.bookmarkedQuestionIds = await certificationRepository.seedQuestionBookmarks(
+              { ...loaded, modules: saved?.modules ?? [] }, ccdvBookmarkBatch, ccdvDefaultBookmarks,
+            );
+          }
+        }
+        if (cancelled || activeId.current !== activeCertificationId) return;
         initialProgress.current = loaded;
         setCompletedLabIds(loaded.completedLabIds);
         setCompletedLessonIds(loaded.completedLessonIds);
