@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Certification Hub
 
-## Getting Started
+**Learn. Practice. Certify.**
 
-First, run the development server:
+Certification Hub is a modular, multi-vendor certification learning platform. It supports AWS and non-AWS certifications through provider-neutral learning, assessment, credential, and integration models.
+
+## Development
+
+Requirements:
+- Node.js 20+
+- npm 10+
+- Docker with Docker Compose
 
 ```bash
+npm install
+docker compose up -d postgres
+cp .env.example .env
+npx prisma generate
+npx prisma migrate dev
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## GitHub Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The project supports a static export for GitHub Pages. Push to the `main` branch after enabling **Settings → Pages → Build and deployment → GitHub Actions**; the workflow publishes `out/`. To test the static export locally, run:
 
-## Learn More
+```bash
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+Uploaded learning documents and notes are stored only in the current browser's IndexedDB. Export a backup from the app before changing devices or clearing browser data. Do not commit backup files or private documents.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [PRD](docs/PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Domain model](docs/DOMAIN-MODEL.md)
+- [Database](docs/DATABASE.md)
+- [Implementation status](docs/IMPLEMENTATION-STATUS.md)
+- [Roadmap](docs/ROADMAP.md)
