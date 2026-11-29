@@ -1504,7 +1504,7 @@
       "tool output pruning",
       "active task state"
     ],
-    "promptVi": "Ứng dụng Claude chạy quy trình làm việc agent dài nơi agent thực hiện nhiều lệnh gọi công cụ và lịch sử cuộc trò chuyện phát triển nhanh chóng. Sau khoảng 20 lệnh gọi công cụ, bạn nhận thấy phản ứng của nhân viên trở nên ít tập trung hơn và đôi khi bỏ qua các ràng buộc nhiệm vụ trước đó. Bạn sẽ giải quyết vấn đề này như thế nào?"
+    "promptVi": "Ứng dụng Claude chạy quy trình làm việc agent dài với agent thực hiện nhiều lệnh gọi công cụ và lịch sử cuộc trò chuyện phát triển nhanh chóng. Sau khoảng 20 lệnh gọi công cụ, bạn nhận thấy phản ứng của nhân viên trở nên ít tập trung hơn và đôi khi bỏ qua các ràng buộc nhiệm vụ trước đó. Bạn sẽ giải quyết vấn đề này như thế nào?"
   },
   {
     "id": "20771",
@@ -1820,7 +1820,7 @@
       "reusable prefix",
       "Messages API"
     ],
-    "promptVi": "Ứng dụng của bạn dùng Messages API cho các cuộc trò chuyện nhiều lượt. Ở mỗi lượt, ứng dụng gửi lại toàn bộ lịch sử, nên chi phí token tăng khi cuộc trò chuyện dài hơn. Bạn nghi có cách hiệu quả hơn. Bạn sẽ giải quyết việc này như thế nào?"
+    "promptVi": "Ứng dụng của bạn dùng Messages API cho các cuộc trò chuyện nhiều lượt. Ở mỗi lượt, ứng dụng gửi lại toàn bộ lịch sử, nên chi phí token tăng khi cuộc trò chuyện dài hơn. Bạn nghĩ có cách hiệu quả hơn. Bạn sẽ giải quyết việc này như thế nào?"
   },
   {
     "id": "20793",
@@ -2065,7 +2065,7 @@
       "trace",
       "scope"
     ],
-    "promptVi": "ứng dụng Claude đôi khi từ chối trả lời các câu hỏi nên được đặt trong phạm vi, bao gồm các câu hỏi mà đơn đã trả lời chính xác trong quá khứ. Bạn muốn điều tra. Bước đầu tiên trong cuộc điều tra là gì?"
+    "promptVi": "ứng dụng Claude đôi khi từ chối trả lời các câu hỏi nên được đặt trong phạm vi, bao gồm các câu hỏi mà ứng dụng đã trả lời chính xác trong quá khứ. Bạn muốn điều tra. Bước đầu tiên trong cuộc điều tra là gì?"
   },
   {
     "id": "20818",
@@ -3012,7 +3012,7 @@
       "latency",
       "cost"
     ],
-    "promptVi": "Bạn đang quyết định giữa các mô hình của Claude. Nhóm đã xác định ba khía cạnh đánh đổi có liên quan: chất lượng, độ trễ và chi phí. Một một một là một cái mà..."
+    "promptVi": "Bạn đang quyết định giữa các mô hình của Claude. Nhóm đã xác định ba khía cạnh đánh đổi có liên quan: chất lượng, độ trễ và chi phí. Mô hình phù hợp là mô hình có thể..."
   },
   {
     "id": "20825",
@@ -3107,7 +3107,7 @@
       {
         "id": "84112",
         "text": "The static portions of prompts that are repeated across requests, such as system prompts, instructions, or shared context.",
-        "translationVi": "Áp dụng prompt caching cho phần prompt tĩnh được lặp giữa các request, như system prompt, chỉ dẫn hoặc ngữ cảnh chung."
+        "translationVi": "Các phần cố định của prompt được lặp lại qua nhiều yêu cầu, chẳng hạn như system prompt, chỉ dẫn hoặc ngữ cảnh dùng chung."
       }
     ],
     "correctOptionId": "84112",
