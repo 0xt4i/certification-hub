@@ -168,7 +168,7 @@ export function LabsView({ certificationId, labs, connections, materials, comple
 
 const studyPageSize = 10;
 
-export function PracticeView({ labs, questions, connections, scope, practiceAnswers, questionModuleFilter, setQuestionModuleFilter, setPracticeAnswers, bookmarks, questionAnnotations, saveQuestionAnnotation, targetQuestionId, openQuestionReader, onNavigate }: {
+export function PracticeView({ labs, questions, connections, scope, practiceAnswers, questionModuleFilter, setQuestionModuleFilter, setPracticeAnswers, bookmarks, questionAnnotations, saveQuestionAnnotation, onClearHighlights, targetQuestionId, openQuestionReader, onNavigate }: {
   labs: LearningLab[];
   questions: PracticeQuestion[];
   connections: LearningConnections;
@@ -180,6 +180,7 @@ export function PracticeView({ labs, questions, connections, scope, practiceAnsw
   bookmarks?: { ids: string[]; onToggle: (id: string) => void };
   questionAnnotations: Record<string, QuestionAnnotation>;
   saveQuestionAnnotation: (id: string, annotation: QuestionAnnotation) => void;
+  onClearHighlights: () => void;
   targetQuestionId?: string;
   openQuestionReader?: boolean;
   onNavigate: (target: NavigationTarget) => void;
@@ -188,6 +189,8 @@ export function PracticeView({ labs, questions, connections, scope, practiceAnsw
   const [shuffledQuestions, setShuffledQuestions] = useState<PracticeQuestion[]>();
   const [reviewAnswers, setReviewAnswers] = useState<QuizAnswers>();
   const [singleQuestion, setSingleQuestion] = useState(Boolean(scope || openQuestionReader));
+  const [clearedHighlights, setClearedHighlights] = useState(false);
+  const hasHighlights = Object.values(questionAnnotations).some(({ highlights }) => highlights.length > 0);
   const [currentQuestion, setCurrentQuestion] = useState(() => Math.max(0, questions.findIndex(({ id }) => id === targetQuestionId)));
   const [readerSession, setReaderSession] = useState(0);
   const [revealedQuestionIds, setRevealedQuestionIds] = useState(() => new Set<string>());
@@ -313,6 +316,13 @@ export function PracticeView({ labs, questions, connections, scope, practiceAnsw
   <div className={bookmarks && singleQuestion ? "question-study-workspace" : "hub-reading-column"}>
     <div className="mb-5">
       <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">Ngân hàng câu hỏi</h2>
+      {hasHighlights && <Button className="mt-3" onClick={() => {
+        if (!window.confirm("Xóa các đoạn tô sáng của tất cả câu hỏi trong chứng chỉ đang mở?")) return;
+        heading.current?.focus({ preventScroll: true });
+        onClearHighlights();
+        setClearedHighlights(true);
+      }}>Xóa tô sáng cho tất cả câu</Button>}
+      {clearedHighlights && !hasHighlights && <p role="status" className="mt-2 text-sm text-muted">Đã xóa tô sáng của tất cả câu trong chứng chỉ này.</p>}
       {scope && <section className="hub-panel mt-3 space-y-2" aria-label="Phạm vi luyện tập">
         <h3 className="font-semibold">{scope.title}</h3>
         <p className="text-sm text-muted">{questions.filter((question) => isQuestionAnswered(question, practiceAnswers[question.id])).length}/{questions.length} câu đã trả lời</p>

@@ -44,6 +44,7 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
   const [input, setInput] = useState("");
   const [translation, setTranslation] = useState<{ state: "loading" | "ready" | "fallback"; text: string; sourceLanguage: string }>();
   const [highlightMessage, setHighlightMessage] = useState("");
+  const toolGroup = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -95,7 +96,7 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
   }
 
   return <section id="question-study-tools" tabIndex={-1} className="hub-panel question-tools" aria-label="Công cụ đọc câu hỏi">
-    <div role="group" aria-label="Chọn công cụ" className="hub-actions question-tool-group">
+    <div ref={toolGroup} role="group" aria-label="Chọn công cụ" className="hub-actions question-tool-group">
       <Button aria-pressed={tool === "translate"} variant={tool === "translate" ? "primary" : "quiet"} onClick={() => onToolChange("translate")}>Dịch</Button>
       <Button aria-pressed={tool === "highlight"} variant={tool === "highlight" ? "primary" : "quiet"} onClick={() => onToolChange("highlight")}>Tô sáng</Button>
       <Button aria-pressed={tool === "note"} variant={tool === "note" ? "primary" : "quiet"} onClick={() => onToolChange("note")}>Ghi chú</Button>
@@ -135,6 +136,11 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
             onClick={() => onSave({ ...annotation, highlights: annotation.highlights.filter((item) => item !== range) })}>Xóa</Button>
         </li>)}
       </ul>
+      {annotation.highlights.length > 0 && <Button variant="quiet" className="mt-2" onClick={() => {
+        onSave({ ...annotation, highlights: [] });
+        setHighlightMessage("Đã xóa tất cả tô sáng của câu này.");
+        toolGroup.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }}>Xóa tất cả tô sáng</Button>}
     </div>}
     {tool === "note" && <div className="question-tool-content">
       <label htmlFor="question-note-input" className="mb-2 block text-sm font-semibold">Ghi chú cho câu này</label>

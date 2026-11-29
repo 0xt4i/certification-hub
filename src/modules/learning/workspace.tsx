@@ -328,6 +328,13 @@ export function CertificationHub() {
     });
   }
 
+  function clearQuestionHighlights() {
+    setQuestionAnnotations((current) => Object.fromEntries(Object.entries(current).flatMap(([id, annotation]) => {
+      if (annotation.highlights.length === 0) return [[id, annotation]];
+      return annotation.note.trim() ? [[id, { ...annotation, highlights: [] }]] : [];
+    })));
+  }
+
   async function saveContentEdit(edit: ContentEdit) {
     await certificationRepository.saveSetting(contentEditKey(activeCertificationId, edit.kind, edit.id), JSON.stringify(edit));
     if (activeId.current !== activeCertificationId) return;
@@ -616,7 +623,7 @@ export function CertificationHub() {
           <PracticeView key={`${activeCertificationId}:${practiceScope?.kind ?? ""}:${scopedLesson?.id ?? scopedLab?.id ?? itemId ?? ""}`}
             targetQuestionId={itemId} openQuestionReader={openQuestionReader} labs={labs} questions={practiceQuestions} connections={connections} scope={practiceContext}
             practiceAnswers={practiceAnswers} setPracticeAnswers={setPracticeAnswers} questionModuleFilter={questionModuleFilter} setQuestionModuleFilter={setQuestionModuleFilter}
-            questionAnnotations={questionAnnotations} saveQuestionAnnotation={saveQuestionAnnotation}
+            questionAnnotations={questionAnnotations} saveQuestionAnnotation={saveQuestionAnnotation} onClearHighlights={clearQuestionHighlights}
             bookmarks={studyModes ? { ids: bookmarkedQuestionIds, onToggle: (id) => setBookmarkedQuestionIds((current) =>
               current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) } : undefined} onNavigate={navigate}/>
         </div>}
