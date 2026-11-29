@@ -129,9 +129,9 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
       <Button onClick={saveHighlight} disabled={!selected}>Tô sáng đoạn đã chọn</Button>
       <p role="status" className="mt-2 text-xs text-muted">{highlightMessage}</p>
       <ul className="mt-2 space-y-2">
-        {annotation.highlights.map((range, index) => <li key={`${range.field}:${range.start}:${range.end}`} className="flex items-start gap-2 rounded-lg bg-surface-muted p-2 text-sm">
-          <span className="min-w-0 grow break-words">{selectedText(range)}</span>
-          <Button variant="quiet" aria-label={`Xóa tô sáng đoạn ${index + 1}`}
+        {annotation.highlights.map((range, index) => <li key={`${range.field}:${range.start}:${range.end}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-surface-muted px-3 py-2 text-sm leading-5">
+          <span className="[overflow-wrap:anywhere]">{selectedText(range)}</span>
+          <Button variant="quiet" className="whitespace-nowrap" aria-label={`Xóa tô sáng đoạn ${index + 1}`}
             onClick={() => onSave({ ...annotation, highlights: annotation.highlights.filter((item) => item !== range) })}>Xóa</Button>
         </li>)}
       </ul>
