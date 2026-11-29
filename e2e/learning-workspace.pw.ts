@@ -648,6 +648,14 @@ test("Claude single-question reader filters topics and keeps highlights and note
   await page.getByLabel("Dịch Anh–Việt").fill("tool calling");
   await page.getByRole("button", { name: "Dịch đoạn đã nhập" }).click();
   await expect(page.getByRole("link", { name: "Mở Google Dịch" })).toHaveAttribute("href", /text=tool%20calling/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const map = page.getByRole("navigation", { name: "Chuyển đến câu ôn tập" });
+  await map.getByRole("button", { name: /^Câu 95(?:,|$)/ }).click();
+  await expect(page.getByRole("heading", { name: claudeQuestions[94].prompt })).toBeFocused();
+  const cardTop = await page.locator(".question-study-card").evaluate((card) => card.getBoundingClientRect().top);
+  expect(cardTop).toBeGreaterThanOrEqual(57);
+  expect(cardTop).toBeLessThan(150);
+  expect(await map.locator(".question-map").evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
 });
 
 test("Claude keeps an answered question hidden when returning to it during review", async ({ page }) => {

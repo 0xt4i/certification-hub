@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/hub-ui";
 import type { QuestionAnnotation, QuestionHighlight } from "../certifications/domain";
@@ -161,10 +161,27 @@ export function QuestionStudyReader({ questions, index, answers, revealedQuestio
 }) {
   const question = questions[index];
   const heading = useRef<HTMLHeadingElement>(null);
+  const requestedIndex = useRef<number | null>(null);
   const [tool, setTool] = useState<StudyTool>("translate");
+
+  function focusQuestion() {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.closest("article")?.scrollIntoView({ block: "start" });
+  }
+
+  useLayoutEffect(() => {
+    if (requestedIndex.current !== index) return;
+    requestedIndex.current = null;
+    focusQuestion();
+  }, [index]);
+
   function move(nextIndex: number) {
+    if (nextIndex === index) {
+      focusQuestion();
+      return;
+    }
+    requestedIndex.current = nextIndex;
     onMove(nextIndex);
-    requestAnimationFrame(() => heading.current?.focus());
   }
   if (!question) return null;
   return <QuestionStudyCard key={question.id} {...{
@@ -200,11 +217,21 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   const [selection, setSelection] = useState<{ range: QuestionHighlight; preference: string }>();
   const [clipboardMessage, setClipboardMessage] = useState("");
   const reader = useRef<HTMLElement>(null);
+  const questionMap = useRef<HTMLDivElement>(null);
   const marked = new Set(bookmarks.ids);
   const answered = new Set(questions.filter((item) => isQuestionAnswered(item, answers[item.id])).map(({ id }) => id));
   const reviewed = new Map(questions.filter(({ id }) => revealedQuestionIds.has(id) && answered.has(id))
     .map((item) => [item.id, isAnswerCorrect(item, answers[item.id])] as const));
   const correct = [...reviewed.values()].filter(Boolean).length;
+  useLayoutEffect(() => {
+    const list = questionMap.current;
+    const active = list?.querySelector('[aria-current="step"]');
+    if (!list || !active) return;
+    const listBox = list.getBoundingClientRect();
+    const activeBox = active.getBoundingClientRect();
+    if (activeBox.top < listBox.top) list.scrollTop += activeBox.top - listBox.top;
+    else if (activeBox.bottom > listBox.bottom) list.scrollTop += activeBox.bottom - listBox.bottom;
+  }, [index]);
   useEffect(() => {
     function capture() {
       const range = reader.current && readSelection(reader.current);
@@ -268,7 +295,7 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
       <nav className="hub-panel question-tools" aria-label="Chuyển đến câu ôn tập">
         <h3 className="font-semibold">Danh sách câu hỏi</h3>
         <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.size > 0 && ` · Đúng ${correct}/${reviewed.size} câu đã xem`}</p>
-        <div className="question-map mt-3">
+        <div ref={questionMap} className="question-map mt-3">
           {questions.map(({ id }, position) => {
             const result = reviewed.get(id);
             const status = result === true ? ", đúng" : result === false ? ", sai" : answered.has(id) ? ", đã trả lời" : "";
