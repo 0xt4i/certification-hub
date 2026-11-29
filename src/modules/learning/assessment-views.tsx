@@ -376,7 +376,7 @@ export function PracticeView({ labs, questions, connections, scope, practiceAnsw
                 resetStudyPosition();
               }}/></div>
             {!markedOnly && <div><label htmlFor="practice-sample-size">Số câu ôn ngẫu nhiên</label> <span aria-hidden="true" className="font-semibold text-ink">{sampleSize}</span>
-              <input id="practice-sample-size" type="range" className="mt-2 block w-full accent-indigo-500" min={1} max={Math.max(1, filteredQuestions.length)}
+              <input id="practice-sample-size" type="range" className="mt-2 block w-full accent-accent" min={1} max={Math.max(1, filteredQuestions.length)}
                 value={sampleSize || 1} disabled={filteredQuestions.length < 2}
                 onChange={(event) => setRandomStudySize(event.target.valueAsNumber)}/>
             </div>}
