@@ -6,7 +6,7 @@ import type { NavigationTarget, SearchEntry, Section } from "./workspace-navigat
 import { Button, Icon } from "@/components/hub-ui";
 import { CertificationPicker } from "./certification-picker";
 
-const portfolioHref = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/portfolio/`;
+const portfolioHref = "https://0xt4i.github.io/";
 
 type ShellProps = {
   certification: Certification | undefined;
