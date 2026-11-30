@@ -60,9 +60,10 @@ test("the certification picker loads all PNG badges and supports keyboard and mo
   await trigger.press("ArrowDown");
   const options = page.getByRole("list", { name: "Danh sách chứng chỉ" });
   await expect(options.getByRole("button").first()).toBeFocused();
-  await expect(options.locator("img")).toHaveCount(3);
+  await expect(options.locator("img")).toHaveCount(4);
   for (const [code, filename] of [
     ["SAA-C03", /SAA-C03.*\.png$/i],
+    ["AIF-C01", /AIF.*\.png$/i],
     ["CCAR-F", /claude-certified-architect-foundations.*\.png$/],
     ["CCDV-F", /claude-certified-developer-foundations.*\.png$/],
   ] as const) {

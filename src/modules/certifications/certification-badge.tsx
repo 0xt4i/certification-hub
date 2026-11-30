@@ -1,12 +1,14 @@
 import Image from "next/image";
-import awsBadge from "../../../SAA-C03.png";
-import architectBadge from "../../../claude-certified-architect-foundations.png";
-import developerBadge from "../../../claude-certified-developer-foundations.png";
+import aiPractitionerBadge from "./logos/AIF.png";
+import solutionsArchitectBadge from "./logos/SAA-C03.png";
+import architectBadge from "./logos/claude-certified-architect-foundations.png";
+import developerBadge from "./logos/claude-certified-developer-foundations.png";
 import { Icon } from "@/components/hub-ui";
-import { claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "./catalog";
+import { aifCertificationId, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "./catalog";
 
 const images = new Map([
-  [saaCertificationId, awsBadge],
+  [saaCertificationId, solutionsArchitectBadge],
+  [aifCertificationId, aiPractitionerBadge],
   [claudeDeveloperCertificationId, developerBadge],
   [claudeArchitectCertificationId, architectBadge],
 ]);
