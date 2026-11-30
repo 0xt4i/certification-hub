@@ -2,11 +2,13 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { Certification } from "../certifications/domain";
 import type { TheoryLesson, TheoryModule } from "./domain";
+import { groupModuleLessons } from "./domain";
 import type { LearningLab } from "./saa-data";
 import { LessonPracticeActions, ReturnToQuestion } from "./connection-actions";
 import type { LearningConnections } from "./learning-connections";
 import type { LessonContentInput } from "./content-customizations";
 import { LessonContentEditor } from "./lesson-content-editor";
+import type { MarkdownHeading } from "./learning-markdown";
 import type { NavigationTarget, QuestionLocation } from "./workspace-navigation";
 import { Button, Icon } from "@/components/hub-ui";
 
@@ -31,6 +33,7 @@ type LessonReaderProps = {
 
 export function LessonReader({ certification, lesson, lessonContentUrl, lessonMarkdown, module, modules, completedLessonIds, note, labs, connections, returnToQuestion, onNavigate, onNoteChange, onSaveLesson, onResetLesson, onToggleComplete }: LessonReaderProps) {
   const [editing, setEditing] = useState(false);
+  const [headings, setHeadings] = useState<MarkdownHeading[]>([]);
   const courseLessons = modules.flatMap((item) => item.lessons);
   const completed = new Set(completedLessonIds);
   const completedCount = courseLessons.filter((item) => completed.has(item.id)).length;
@@ -41,12 +44,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
   const next = courseLessons[coursePosition + 1];
   const relatedLabs = labs.filter((lab) => lesson.relatedLabIds.includes(lab.id));
   const hasPractice = relatedLabs.length > 0 || connections.questionsByLesson.has(lesson.id);
-  const sections = [
-    { id: "lesson-objective", title: "Mục tiêu học tập" },
-    { id: "lesson-content", title: "Nội dung bài học" },
-    { id: "lesson-notes", title: "Ghi chú của bạn" },
-    ...(hasPractice ? [{ id: "lesson-practice", title: "Luyện tập và lab" }] : []),
-  ];
+  const topic = module.topics?.find((item) => item.id === lesson.topicId);
   const isComplete = completed.has(lesson.id);
 
   function openLesson(item: TheoryLesson) {
@@ -69,7 +67,14 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
       <div className="lesson-reader-layout">
         <nav className="lesson-contents" aria-label="Mục lục bài học">
           <h2>Trong bài này</h2>
-          <ol>{sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol>
+          <ol>
+            <li><a href="#lesson-objective">Mục tiêu học tập</a></li>
+            {headings.length ? headings.map(({ id, title, nested }) => (
+              <li key={id} data-nested={nested}><a href={`#${id}`}>{title}</a></li>
+            )) : <li><a href="#lesson-content">Nội dung bài học</a></li>}
+            <li><a href="#lesson-notes">Ghi chú của bạn</a></li>
+            {hasPractice && <li><a href="#lesson-practice">Luyện tập và lab</a></li>}
+          </ol>
           <a className="lesson-course-jump" href="#lesson-course">Danh sách bài học <Icon name="down" size={14}/></a>
         </nav>
 
@@ -77,7 +82,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
           <div className="lesson-title-block">
             <p className="lesson-position"><span>Module {moduleNumber}</span><span>Bài {lessonNumber}/{module.lessons.length}</span><span><Icon name="clock" size={14}/>{lesson.durationMinutes} phút</span></p>
             <h1 id="lesson-title">{lesson.title}</h1>
-            <p>{module.title}</p>
+            <p className="lesson-title-context">{module.title}{topic && <> <Icon name="right" size={13}/> {topic.title}</>}</p>
             {returnToQuestion && <div className="mt-2"><ReturnToQuestion target={returnToQuestion} onNavigate={onNavigate}/></div>}
           </div>
 
@@ -86,7 +91,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
             <div><h2>Mục tiêu học tập</h2><p>{lesson.objective || "Bài học này chưa có mục tiêu."}</p></div>
           </section>
 
-          <LessonContentEditor lesson={lesson} labs={labs} url={lessonContentUrl} markdownOverride={lessonMarkdown} onNavigate={onNavigate} onSave={onSaveLesson} onReset={onResetLesson}/>
+          <LessonContentEditor lesson={lesson} labs={labs} url={lessonContentUrl} markdownOverride={lessonMarkdown} onOutlineChange={setHeadings} onNavigate={onNavigate} onSave={onSaveLesson} onReset={onResetLesson}/>
 
           <section id="lesson-notes" className="lesson-notes" tabIndex={-1}>
             <div className="lesson-section-heading">
@@ -130,18 +135,21 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
             <p>{certification.examCode || certification.vendor}</p>
             <h2 id="lesson-course-title">Lộ trình chứng chỉ</h2>
             <label htmlFor="lesson-course-progress"><span>Tiến độ</span><strong>{completedCount}/{courseLessons.length} bài</strong></label>
-            <progress id="lesson-course-progress" value={completedCount} max={courseLessons.length}/>
+            <progress id="lesson-course-progress" className="learning-progress" value={completedCount} max={courseLessons.length}/>
           </div>
           <nav aria-label="Danh sách bài học">
             {modules.map((item, index) => (
               <details key={item.id} open={item.id === module.id}>
                 <summary><span className="lesson-module-number">{String(index + 1).padStart(2, "0")}</span><span>{item.title}</span><Icon name="down" size={14}/></summary>
-                {item.lessons.length ? <ol>{item.lessons.map((entry) => (
-                  <li key={entry.id}><button type="button" aria-current={entry.id === lesson.id ? "page" : undefined} onClick={() => openLesson(entry)}>
-                    <span className="lesson-status" data-complete={completed.has(entry.id)}>{completed.has(entry.id) && <><Icon name="check" size={12}/><span className="sr-only">Đã hoàn thành</span></>}</span>
-                    <span>{entry.title}<small>{entry.durationMinutes} phút</small></span>
-                  </button></li>
-                ))}</ol> : <p className="lesson-module-empty">Chưa có bài học.</p>}
+                {item.lessons.length ? groupModuleLessons(item).map((group) => <div key={group.id} className="lesson-course-topic">
+                  {group.title && <h3>{group.title}</h3>}
+                  <ol>{group.lessons.map((entry) => (
+                    <li key={entry.id}><button type="button" aria-current={entry.id === lesson.id ? "page" : undefined} onClick={() => openLesson(entry)}>
+                      <span className="lesson-status" data-complete={completed.has(entry.id)}>{completed.has(entry.id) && <><Icon name="check" size={12}/><span className="sr-only">Đã hoàn thành</span></>}</span>
+                      <span>{entry.title}<small>{entry.durationMinutes} phút</small></span>
+                    </button></li>
+                  ))}</ol>
+                </div>) : <p className="lesson-module-empty">Chưa có bài học.</p>}
               </details>
             ))}
           </nav>

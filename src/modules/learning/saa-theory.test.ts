@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { saaCertificationId } from "../certifications/catalog";
 import { getLearningDocumentTarget, getLearningDocumentUrl, mergeTheoryModules } from "./content-registry";
+import { groupModuleLessons } from "./domain";
 import { saaLabs } from "./saa-data";
 import { saaTheoryModules } from "./saa-theory";
 
@@ -20,16 +21,22 @@ describe("SAA theory outline", () => {
   it("publishes authored content for every built-in lesson and scopes it to SAA-C03", () => {
     const directory = new URL("../../../public/learning/aws-saa-c03/theory/", import.meta.url);
     for (const theoryModule of saaTheoryModules) {
-      const moduleDirectory = new URL(`${theoryModule.id}/`, directory);
-      expect(readdirSync(moduleDirectory).sort()).toEqual(theoryModule.lessons.map(({ id }) => `${id}.md`).sort());
-      for (const { id } of theoryModule.lessons) {
-        const file = readFileSync(new URL(`${id}.md`, moduleDirectory), "utf8");
-        expect(file).toContain("## Tự kiểm tra");
-        expect(file).toContain("https://github.com/vntechies/aws-saa-c03/blob/");
-        const url = getLearningDocumentUrl(saaCertificationId, "theory", id)!;
-        expect(url).toMatch(new RegExp(`/learning/aws-saa-c03/theory/${theoryModule.id}/${id}\\.md$`));
-        expect(getLearningDocumentTarget(url)).toEqual({ certificationId: saaCertificationId, section: "theory", itemId: id });
-        expect(getLearningDocumentUrl("custom-certification", "theory", id)).toBeUndefined();
+      const groups = groupModuleLessons(theoryModule);
+      expect(groups.map(({ id, title }) => ({ id, title }))).toEqual(theoryModule.topics);
+      expect(groups.flatMap(({ lessons }) => lessons)).toEqual(theoryModule.lessons);
+      for (const group of groups) {
+        const topicPath = `${theoryModule.id}/${group.id}/`;
+        const topicDirectory = new URL(topicPath, directory);
+        expect(readdirSync(topicDirectory).sort()).toEqual(group.lessons.map(({ id }) => `${id}.md`).sort());
+        for (const { id } of group.lessons) {
+          const file = readFileSync(new URL(`${id}.md`, topicDirectory), "utf8");
+          expect(file).toContain("## Tự kiểm tra");
+          expect(file).toContain("https://github.com/vntechies/aws-saa-c03/blob/");
+          const url = getLearningDocumentUrl(saaCertificationId, "theory", id)!;
+          expect(url.endsWith(`/learning/aws-saa-c03/theory/${topicPath}${id}.md`)).toBe(true);
+          expect(getLearningDocumentTarget(url)).toEqual({ certificationId: saaCertificationId, section: "theory", itemId: id });
+          expect(getLearningDocumentUrl("custom-certification", "theory", id)).toBeUndefined();
+        }
       }
     }
     expect(getLearningDocumentUrl(saaCertificationId, "theory", "custom-lesson")).toBeUndefined();
@@ -38,8 +45,12 @@ describe("SAA theory outline", () => {
   it("uses fresh published metadata alongside personal lessons from older backups", () => {
     const [theoryModule] = saaTheoryModules;
     const [lesson] = theoryModule.lessons;
-    const custom = { ...lesson, id: "my-personal-lesson" };
-    const old = { ...theoryModule, title: "Old module title", lessons: [{ ...lesson, title: "Old lesson title" }, custom] };
-    expect(mergeTheoryModules([theoryModule], [old])).toEqual([{ ...theoryModule, lessons: [...theoryModule.lessons, custom] }]);
+    const { topicId, ...flatLesson } = lesson;
+    expect(topicId).toBeDefined();
+    const custom = { ...flatLesson, id: "my-personal-lesson" };
+    const old = { id: theoryModule.id, title: "Old module title", summary: "", lessons: [{ ...flatLesson, title: "Old lesson title" }, custom] };
+    const merged = mergeTheoryModules([theoryModule], [old]);
+    expect(merged).toEqual([{ ...theoryModule, lessons: [...theoryModule.lessons, custom] }]);
+    expect(groupModuleLessons(merged[0]).at(-1)).toEqual({ id: "", title: "Bài khác", lessons: [custom] });
   });
 });

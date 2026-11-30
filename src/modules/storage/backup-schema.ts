@@ -8,12 +8,14 @@ const theoryLessonSchema = z.object({
   durationMinutes: z.number().int().min(5).max(240),
   objective: z.string().max(2000),
   relatedLabIds: z.array(z.string()),
+  topicId: z.string().min(1).optional(),
 });
 
 const theoryModuleSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
   summary: z.string().max(240),
+  topics: z.array(z.object({ id: z.string().min(1), title: z.string().min(1).max(120) })).optional(),
   lessons: z.array(theoryLessonSchema),
 });
 

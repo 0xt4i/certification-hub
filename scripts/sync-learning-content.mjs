@@ -14,6 +14,7 @@ const slug = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use a lowercase slu
 const title = (max) => z.string().trim().min(1).max(max);
 const order = z.number().int().nonnegative().default(100);
 const moduleProperties = z.object({ title: title(120), summary: z.string().max(240).default(""), order });
+const topicProperties = z.object({ title: title(120), order });
 const lessonProperties = z.object({
   title: title(160), order,
   durationMinutes: z.number().int().min(5).max(240).default(30),
@@ -58,7 +59,10 @@ async function entries(directory) {
 }
 
 async function note(filename, properties) {
-  const text = await readFile(filename, "utf8");
+  const text = await readFile(filename, "utf8").catch((error) => {
+    if (error.code === "ENOENT") fail(filename, "Required note not found.");
+    throw error;
+  });
   const parts = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
   if (!parts) fail(filename, "Start the note with YAML properties between two --- lines.");
   try {
@@ -128,29 +132,48 @@ async function readCertification(certificationId) {
     labs.push({ id, ...data, ...(markdown.trim() ? { markdown } : {}) });
   }
 
+  async function readLessons(lessonDirectory, items, topicId) {
+    const lessons = [];
+    for (const item of markdownFiles(items)) {
+      const filename = path.join(lessonDirectory, item.name);
+      const id = addId(filename, path.parse(item.name).name);
+      const { data, markdown } = await note(filename, lessonProperties);
+      if (!markdown.trim()) fail(filename, "Add the lesson content below the YAML properties.");
+      if (markdown.length > 50_000) fail(filename, "Lesson Markdown may contain at most 50,000 characters.");
+      for (const labId of data.relatedLabIds) {
+        if (!Object.hasOwn(labPaths, labId)) fail(filename, `Lab ${labId} does not exist in ${certificationId}/labs.`);
+      }
+      lessonPaths[id] = documentPath(filename);
+      files.set(lessonPaths[id], { markdown });
+      lessons.push({ id, ...data, ...(topicId ? { topicId } : {}) });
+    }
+    return ordered(lessons);
+  }
+
   const theory = path.join(directory, "theory");
   const groups = await entries(theory);
   for (const entry of markdownFiles(groups)) fail(path.join(theory, entry.name), "Place lessons in a module folder with a _module.md file.");
   for (const entry of groups.filter((item) => item.isDirectory() && !item.name.startsWith("."))) {
     const moduleDirectory = path.join(theory, entry.name);
-    const definition = path.join(moduleDirectory, "_module.md");
     const id = addId(moduleDirectory, entry.name);
-    const { data } = await note(definition, moduleProperties);
-    const lessons = [];
-    for (const item of markdownFiles(await entries(moduleDirectory))) {
-      const filename = path.join(moduleDirectory, item.name);
-      const lessonId = addId(filename, path.parse(item.name).name);
-      const { data: lesson, markdown } = await note(filename, lessonProperties);
-      if (!markdown.trim()) fail(filename, "Add the lesson content below the YAML properties.");
-      if (markdown.length > 50_000) fail(filename, "Lesson Markdown may contain at most 50,000 characters.");
-      for (const labId of lesson.relatedLabIds) {
-        if (!Object.hasOwn(labPaths, labId)) fail(filename, `Lab ${labId} does not exist in ${certificationId}/labs.`);
-      }
-      lessonPaths[lessonId] = documentPath(filename);
-      files.set(lessonPaths[lessonId], { markdown });
-      lessons.push({ id: lessonId, ...lesson });
+    const { data } = await note(path.join(moduleDirectory, "_module.md"), moduleProperties);
+    const items = await entries(moduleDirectory);
+    const topicRecords = [];
+    for (const item of items.filter((child) => child.isDirectory() && !/^[_.]/.test(child.name))) {
+      const topicDirectory = path.join(moduleDirectory, item.name);
+      const topicId = idFor(topicDirectory, item.name);
+      const { data: topic } = await note(path.join(topicDirectory, "_topic.md"), topicProperties);
+      const children = await entries(topicDirectory);
+      const nested = children.find((child) => child.isDirectory() && !/^[_.]/.test(child.name));
+      if (nested) fail(path.join(topicDirectory, nested.name), "Place lesson notes directly in the topic folder.");
+      topicRecords.push({ id: topicId, ...topic, lessons: await readLessons(topicDirectory, children, topicId) });
     }
-    modules.push({ id, ...data, lessons: ordered(lessons) });
+
+    const orderedTopics = ordered(topicRecords);
+    const topics = orderedTopics.map(({ id, title }) => ({ id, title }));
+    const ungrouped = await readLessons(moduleDirectory, items);
+    const lessons = [...orderedTopics.flatMap((topic) => topic.lessons), ...ungrouped];
+    modules.push({ id, ...data, ...(topics.length ? { topics } : {}), lessons });
   }
 
   const linkedLabs = labs.filter(({ relatedQuestionIds }) => relatedQuestionIds.length);

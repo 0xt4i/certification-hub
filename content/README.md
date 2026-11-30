@@ -1,35 +1,54 @@
-# Tài liệu Certification Hub
+# Soạn bài cho Certification Hub trong Obsidian
 
-Mở thư mục này bằng **Open folder as vault** trong Obsidian. Vào **Settings → Files and links**, tắt **Use Wikilinks** và chọn **Relative path to file** ở **New link format** để liên kết dùng được cả trong Obsidian lẫn trên web. [Hướng dẫn của Obsidian](https://obsidian.md/help/links)
+1. Mở thư mục `content/` của repo bằng **Open folder as vault**.
+2. Trong **Settings → Files and links**, tắt **Use Wikilinks** và đặt **New link format** thành **Relative path to file**. [Hướng dẫn liên kết của Obsidian](https://obsidian.md/help/links)
+3. Bật core plugin **Templates**, đặt **Template folder location** thành `_templates`. Tạo note trống rồi dùng **Templates: Insert template** để chèn mẫu. [Hướng dẫn Templates của Obsidian](https://obsidian.md/help/plugins/templates)
+
+## Xếp bài theo chứng chỉ → module → chủ đề → bài học
 
 ```text
 content/
 ├── _templates/
-├── aws-saa-c03/
 ├── anthropic-ccdv-f/
-└── anthropic-ccar-f/
+├── anthropic-ccar-f/
+└── aws-saa-c03/
     ├── theory/
-    │   └── <module-id>/
+    │   └── secure-architectures/
     │       ├── _module.md
-    │       └── <lesson-id>.md
+    │       ├── identity-and-access/
+    │       │   ├── _topic.md
+    │       │   ├── secure-iam.md
+    │       │   └── secure-least-privilege.md
+    │       └── network-security/
+    │           ├── _topic.md
+    │           └── secure-vpc.md
     ├── labs/
-    │   └── <lab-id>.md
     └── assets/
 ```
 
-Cả ba chứng chỉ dùng cùng cấu trúc. Dùng mẫu [module](_templates/module.md), [lý thuyết](_templates/lesson.md) và [lab](_templates/lab.md) khi tạo tài liệu.
+| File | Properties và cách hiển thị |
+| --- | --- |
+| [`_module.md`](_templates/module.md) | `title`, `summary` và `order` tạo hàng module có thể mở trong lộ trình. |
+| [`_topic.md`](_templates/topic.md) | `title` và `order` đặt tên và vị trí nhóm bài trong module, cả ở lộ trình lẫn thanh bên trang đọc. |
+| [`<lesson-id>.md`](_templates/lesson.md) | `title` thành tiêu đề, `objective` thành ô mục tiêu, `durationMinutes` là số phút, `order` sắp xếp bài trong chủ đề và `relatedLabIds` gắn bài với lab cùng chứng chỉ. |
+| [`labs/<lab-id>.md`](_templates/lab.md) | Soạn tình huống, các bước, lệnh và cách kiểm tra. Dùng `relatedQuestionIds` để liên kết các câu luyện tập cùng chứng chỉ. |
 
-1. **Lý thuyết.** Tạo thư mục trong `theory/`. Chép mẫu module vào đó với tên `_module.md`, rồi thêm mỗi bài học vào một file `.md` cùng thư mục. `order` đặt thứ tự hiển thị, giá trị mặc định là `100`. `durationMinutes` là số phút học.
-2. **Lab.** Tạo một file `.md` trong `labs/`. Ghi tình huống, các bước, lệnh và cách kiểm tra vào phần Markdown. Các lab dùng `scenario` và `steps` trong Properties cũng có thể sửa ngay trong Obsidian.
-3. **Liên kết.** Trong Properties của bài lý thuyết, thêm tên file lab bỏ `.md` vào danh sách `relatedLabIds`. Web sẽ hiện liên kết ở cả bài lý thuyết và lab. Lab có thể trỏ tới câu luyện tập bằng danh sách `relatedQuestionIds` lấy từ ngân hàng của cùng chứng chỉ.
-4. **Đính kèm.** Đặt PNG, JPEG, WebP, GIF hoặc PDF trong `assets/` của chứng chỉ. Dùng liên kết Markdown tương đối, ví dụ `![Sơ đồ](../../assets/architecture.png)` trong một bài lý thuyết. Từ bài lý thuyết sang lab, dùng `[Mở lab](../../labs/ten-lab.md)`.
+Web xếp `order` từ nhỏ đến lớn ở từng cấp. Dùng các số 10, 20, 30 để dễ chèn bài sau này. Tên thư mục và file dùng chữ thường, chữ số và dấu gạch ngang. Giữ nguyên tên file bài học khi đổi tiêu đề để tiến độ, ghi chú và liên kết trong ứng dụng vẫn khớp. Nếu di chuyển note, cập nhật các đường dẫn Markdown tương đối trỏ đến note đó.
 
-Tên file và thư mục module là ID của nội dung. Dùng chữ thường, chữ số và dấu gạch ngang. Giữ ID khi sửa tiêu đề để các liên kết, ghi chú và tiến độ tiếp tục khớp.
+Bài nằm trực tiếp trong thư mục module xuất hiện dưới **Bài khác** nếu module có các nhóm chủ đề. Cả ba chứng chỉ dùng chung cấu trúc. Xem một bài đã soạn sẵn trong vault. [Bài IAM](aws-saa-c03/theory/secure-architectures/identity-and-access/secure-iam.md)
+
+## Soạn nội dung để web tự tạo mục lục
+
+- Bắt đầu phần nội dung bằng `##` cho mỗi mục lớn. Dùng `###` cho ý con cần xuất hiện trong mục lục. Tiêu đề chính của bài lấy từ `title` trong Properties.
+- Dùng đoạn ngắn, danh sách, bảng Markdown và khối code có tên ngôn ngữ. Để làm nổi bật một nguyên tắc, dùng `> **Điểm cần nhớ**` rồi viết lời giải thích trong cùng khối trích dẫn.
+- Liên kết sang bài cùng chủ đề bằng `[Bài tiếp theo](secure-least-privilege.md)` hoặc sang chủ đề khác bằng `[Bảo mật mạng](../network-security/secure-vpc.md)`.
+- Đặt PNG, JPEG, WebP, GIF hoặc PDF trong `assets/` của chứng chỉ. Từ bài nằm trong một chủ đề, chèn ảnh bằng `![Sơ đồ](../../../assets/architecture.png)` và trỏ đến một lab bằng `[Mở lab](../../../labs/private-content.md)`.
+- Để web hiện nút mở lab và liên kết trở lại bài học, thêm ID tên file lab bỏ đuôi `.md` vào danh sách `relatedLabIds`. Ví dụ `relatedLabIds: [private-content]`.
 
 ## Xem trước và xuất bản
 
-Chạy `npm run dev` từ thư mục gốc repo. Nếu dev server đang chạy khi bạn lưu thay đổi, chạy `npm run content:sync` ở terminal khác rồi tải lại trang. Lệnh đồng bộ báo tên file khi gặp lỗi Properties, ID trùng hoặc liên kết theo ID sai.
+Chạy `npm run dev` từ gốc repo rồi mở **Lộ trình học** của chứng chỉ. Sau mỗi lần lưu note khi dev server đang chạy, chạy `npm run content:sync` ở terminal khác và tải lại trang. Nếu Properties sai, ID bài trùng hoặc ID lab không tồn tại, lệnh đồng bộ sẽ báo file cần sửa.
 
-Commit các file trong `content/` rồi push lên `main`. Workflow GitHub Pages của repo tạo lại nội dung khi kiểm thử và build, sau đó xuất bản. Các file trong `public/learning/` và `generated-content.json` do lệnh đồng bộ tạo. Lưu tài liệu riêng tư ở vault riêng.
+Commit các file trong `content/` rồi push lên `main` để workflow GitHub Pages đồng bộ và build. `public/learning/` và `generated-content.json` được tạo tự động. Soạn ghi chú riêng tư trong vault riêng vì các file bài học và tài liệu đính kèm đã đồng bộ sẽ được phục vụ công khai.
 
-Chỉnh sửa trong giao diện web được lưu riêng trong trình duyệt. Dùng nút **Khôi phục bài gốc** hoặc **Khôi phục lab gốc** để xem bản mới từ repo khi đang có chỉnh sửa cá nhân.
+Chỉnh sửa từ giao diện web lưu trong trình duyệt. Dùng **Khôi phục bài gốc** hoặc **Khôi phục lab gốc** để hiển thị lại nội dung từ vault nếu bài đang có bản chỉnh sửa cá nhân.

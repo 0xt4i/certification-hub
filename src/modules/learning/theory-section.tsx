@@ -8,7 +8,7 @@ import type { LearningLab } from "./saa-data";
 import { LessonPracticeActions } from "./connection-actions";
 import type { LearningConnections } from "./learning-connections";
 import type { TheoryLesson, TheoryModule } from "./domain";
-import { getLessonNote } from "./domain";
+import { getLessonNote, groupModuleLessons } from "./domain";
 import type { NavigationTarget } from "./workspace-navigation";
 import { Button, EmptyState, Icon } from "@/components/hub-ui";
 
@@ -56,10 +56,14 @@ export function TheorySection({
   const [formError, setFormError] = useState("");
 
   const allLessons = useMemo(() => modules.flatMap((module) => module.lessons), [modules]);
-  const activeLesson = selectedModule?.lessons.find((lesson) => lesson.id === selectedId) ?? selectedModule?.lessons[0] ?? allLessons[0];
+  const completed = new Set(completedLessonIds);
+  const activeLesson = selectedModule?.lessons.find((lesson) => lesson.id === selectedId)
+    ?? selectedModule?.lessons.find((lesson) => !completed.has(lesson.id))
+    ?? allLessons.find((lesson) => !completed.has(lesson.id))
+    ?? selectedModule?.lessons[0] ?? allLessons[0];
   const relatedLabs = labs.filter((lab) => activeLesson?.relatedLabIds.includes(lab.id));
   const activeModule = modules.find((module) => module.lessons.some((lesson) => lesson.id === activeLesson?.id));
-  const completedCount = allLessons.filter((lesson) => completedLessonIds.includes(lesson.id)).length;
+  const completedCount = allLessons.filter((lesson) => completed.has(lesson.id)).length;
   const progress = allLessons.length === 0 ? 0 : Math.round((completedCount / allLessons.length) * 100);
 
   function addModule(event: FormEvent<HTMLFormElement>) {
@@ -133,38 +137,46 @@ export function TheorySection({
         <div id="hub-theory-outline" className="space-y-3" tabIndex={-1}>
           {modules.map((module, moduleIndex) => {
             const isExpanded = expandedModuleIds.includes(module.id);
-            const moduleDone = module.lessons.filter((lesson) => completedLessonIds.includes(lesson.id)).length;
+            const moduleDone = module.lessons.filter((lesson) => completed.has(lesson.id)).length;
+            const outlineId = `theory-module-${module.id}`;
             return (
               <article key={module.id} id={`hub-item-${module.id}`} tabIndex={-1} className="rounded-xl border border-line bg-surface">
-                <button type="button" aria-expanded={isExpanded} onClick={() => setExpandedModuleIds((current) => current.includes(module.id)
+                <button type="button" aria-expanded={isExpanded} aria-controls={outlineId} onClick={() => setExpandedModuleIds((current) => current.includes(module.id)
                   ? current.filter((id) => id !== module.id)
-                  : [...current, module.id])} className="flex w-full items-start gap-3 p-4 text-left hover:bg-surface-muted">
+                  : [...current, module.id])} className="theory-module-trigger">
                   <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-xs font-semibold text-accent-ink">{moduleIndex + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{module.title}</span>
-                    <span className="mt-1 block text-xs leading-5 text-dim">{module.summary || "Chưa có mô tả."}</span>
+                    {module.summary && <span className="mt-1 block text-xs leading-5 text-dim">{module.summary}</span>}
                   </span>
-                  <span className="whitespace-nowrap text-xs text-dim">{moduleDone}/{module.lessons.length} · {isExpanded ? "−" : "+"}</span>
+                  <span className="theory-module-progress">
+                    <progress className="learning-progress" value={moduleDone} max={module.lessons.length || 1} aria-hidden="true"/>
+                    <span>{moduleDone}/{module.lessons.length}<span className="sr-only"> bài hoàn thành</span></span>
+                  </span>
+                  <Icon name="down" size={14}/>
                 </button>
 
-                {isExpanded && (
-                  <div className="border-t border-line px-3 pb-3">
-                    {module.lessons.map((lesson) => {
-                      const done = completedLessonIds.includes(lesson.id);
-                      const active = lesson.id === activeLesson?.id;
-                      return (
-                        <button key={lesson.id} type="button" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} className={`mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left ${active ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-surface-muted"}`}>
-                          <span className={`grid size-5 shrink-0 place-items-center rounded-full border text-[10px] ${done ? "border-success-line bg-success-soft text-success" : "border-line-strong text-dim"}`}>{done ? <><Icon name="check" size={11}/><span className="sr-only">Đã hoàn thành</span></> : ""}</span>
-                          <span className="min-w-0 flex-1 text-sm leading-5">{lesson.title}</span>
-                          <span className="whitespace-nowrap text-[11px] text-dim">{lesson.durationMinutes} phút</span>
-                        </button>
-                      );
-                    })}
+                <div id={outlineId} hidden={!isExpanded} className="theory-module-outline">
+                  {isExpanded && <>
+                    {groupModuleLessons(module).map((group) => <div key={group.id} className="theory-topic">
+                      {group.title && <h3>{group.title}</h3>}
+                      <ol>{group.lessons.map((lesson) => {
+                        const done = completed.has(lesson.id);
+                        const active = lesson.id === activeLesson?.id;
+                        return (
+                          <li key={lesson.id}><button type="button" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} className={`theory-lesson-row ${active ? "bg-accent-soft text-accent-ink" : "text-ink hover:bg-surface-muted"}`}>
+                            <span className={`grid size-5 shrink-0 place-items-center rounded-full border text-[10px] ${done ? "border-success-line bg-success-soft text-success" : "border-line-strong text-dim"}`}>{done ? <><Icon name="check" size={11}/><span className="sr-only">Đã hoàn thành</span></> : ""}</span>
+                            <span className="min-w-0 flex-1 text-sm leading-5">{lesson.title}</span>
+                            <span className="whitespace-nowrap text-[11px] text-dim">{lesson.durationMinutes} phút</span>
+                          </button></li>
+                        );
+                      })}</ol>
+                    </div>)}
                     <button type="button" onClick={() => { setNewLessonModuleId(module.id); setFormError(""); }} className="mt-2 px-3 py-2 text-xs font-medium text-accent-ink hover:text-accent-ink">
                       + Thêm bài học vào module
                     </button>
-                  </div>
-                )}
+                  </>}
+                </div>
               </article>
             );
           })}

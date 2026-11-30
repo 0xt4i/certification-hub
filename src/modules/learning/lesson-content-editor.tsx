@@ -6,13 +6,15 @@ import type { LessonContentInput } from "./content-customizations";
 import type { TheoryLesson } from "./domain";
 import type { LearningLab } from "./saa-data";
 import { LearningMarkdown } from "./learning-markdown";
+import type { MarkdownHeading } from "./learning-markdown";
 import type { NavigationTarget } from "./workspace-navigation";
 
-export function LessonContentEditor({ lesson, labs, url, markdownOverride, onNavigate, onSave, onReset }: {
+export function LessonContentEditor({ lesson, labs, url, markdownOverride, onOutlineChange, onNavigate, onSave, onReset }: {
   lesson: TheoryLesson;
   labs: LearningLab[];
   url?: string;
   markdownOverride?: string;
+  onOutlineChange: (headings: MarkdownHeading[]) => void;
   onNavigate: (target: NavigationTarget) => void;
   onSave: (value: LessonContentInput) => Promise<void>;
   onReset?: () => Promise<void>;
@@ -125,7 +127,7 @@ export function LessonContentEditor({ lesson, labs, url, markdownOverride, onNav
     </form> : loading ? <p role="status">Đang tải bài học…</p> : unavailable ? <div className="hub-actions">
       <p role="status">Không tải được nội dung bài học.</p>
       <Button onClick={() => setAttempt((current) => current + 1)}>Thử tải lại</Button>
-    </div> : markdown.trim() ? <LearningMarkdown markdown={markdown} documentUrl={url} onNavigate={onNavigate}/>
+    </div> : markdown.trim() ? <LearningMarkdown markdown={markdown} documentUrl={url} onNavigate={onNavigate} onOutlineChange={onOutlineChange}/>
     : <p className="lesson-note-empty">Bài học chưa có nội dung.</p>}
   </section>;
 }

@@ -361,9 +361,21 @@ test("question banks can offer an additional translated language with original f
 test("a module lesson opens the reader and keeps notes and progress when moving between lessons", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Lộ trình học" }).click();
+  const secureModule = page.locator("#hub-item-secure-architectures");
+  const moduleToggle = secureModule.getByRole("button", { name: /Bảo mật kiến trúc/ });
+  await moduleToggle.click();
+  await expect(secureModule.getByRole("heading", { name: "Danh tính và quyền truy cập" })).toBeHidden();
+  await moduleToggle.click();
+  await expect(secureModule.getByRole("heading", { name: "Danh tính và quyền truy cập" })).toBeVisible();
   await page.getByRole("button", { name: /IAM: users, groups, roles/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /IAM: users, groups, roles/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mục tiêu học tập" })).toHaveAttribute("href", "#lesson-objective");
+  const contents = page.getByRole("navigation", { name: "Mục lục bài học" });
+  const designSection = contents.getByRole("link", { name: "Tình huống thiết kế" });
+  await expect(designSection).toHaveAttribute("href", "#lesson-section-tinh-huong-thiet-ke");
+  await designSection.click();
+  await expect(page.getByRole("heading", { name: "Tình huống thiết kế" })).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Danh sách bài học" }).getByRole("heading", { name: "Danh tính và quyền truy cập" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bài trước" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Thêm ghi chú" }).click();
@@ -398,10 +410,14 @@ test("SAA theory and lab edits survive reload and can be restored independently"
   await expect(lessonForm.getByLabel("Tên bài học")).toBeFocused();
   expect((await lessonForm.getByLabel("Nội dung Markdown").inputValue()).trim().length).toBeGreaterThan(0);
   await lessonForm.getByLabel("Tên bài học").fill("IAM theo cách của tôi");
-  await lessonForm.getByLabel("Nội dung Markdown").fill("## Bản ôn IAM\n\nXem lại chính sách tài nguyên.");
+  await lessonForm.getByLabel("Nội dung Markdown").fill("## Bản ôn IAM\n\n### Kiểm tra lại\n\nXem lại chính sách tài nguyên.\n\n## Bản ôn IAM\n\n| Dịch vụ | Công dụng |\n| --- | --- |\n| IAM | Quản lý quyền |");
   await lessonForm.getByRole("button", { name: "Lưu bài lý thuyết" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "IAM theo cách của tôi" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toHaveCount(2);
+  const contents = page.getByRole("navigation", { name: "Mục lục bài học" });
+  await expect(contents.getByRole("link", { name: "Kiểm tra lại" })).toHaveAttribute("href", "#lesson-section-kiem-tra-lai");
+  await expect(contents.getByRole("link", { name: "Bản ôn IAM" }).last()).toHaveAttribute("href", "#lesson-section-ban-on-iam-2");
+  await expect(page.getByRole("table").getByText("Quản lý quyền")).toBeVisible();
 
   await page.locator("#lesson-practice").getByRole("button", { name: "Mở lab", exact: true }).click();
   const lab = page.locator("#hub-item-private-content");
@@ -417,11 +433,12 @@ test("SAA theory and lab edits survive reload and can be restored independently"
 
   await page.reload();
   await page.getByRole("button", { name: "Tiếp tục học", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bản ôn IAM" })).toHaveCount(2);
   await expect(page.getByText("Ghi chú cá nhân về IAM.")).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Khôi phục bài gốc" }).click();
   await expect(page.getByRole("heading", { level: 1, name: /IAM: users, groups/ })).toBeVisible();
+  await expect(contents.getByRole("link", { name: "Tình huống thiết kế" })).toBeVisible();
   await expect(page.getByText("Ghi chú cá nhân về IAM.")).toBeVisible();
 
   await page.locator("#lesson-practice").getByRole("button", { name: "Mở lab", exact: true }).click();

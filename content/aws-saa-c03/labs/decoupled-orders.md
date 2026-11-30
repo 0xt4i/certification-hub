@@ -23,4 +23,4 @@ order: 20
 
 ## Kiểm tra kết quả
 
-Sau khi sơ đồ đã có hàng đợi chính và dead-letter queue, mô phỏng một đơn hàng lỗi lặp lại. Theo dõi số lần worker nhận đơn và chỉ ra lúc nào thông điệp đi vào dead-letter queue. Đối chiếu với [bài lý thuyết về SQS và visibility timeout](../theory/resilient-architectures/resilient-queues.md).
+Sau khi sơ đồ đã có hàng đợi chính và dead-letter queue, mô phỏng một đơn hàng lỗi lặp lại. Theo dõi số lần worker nhận đơn và chỉ ra lúc nào thông điệp đi vào dead-letter queue. Đối chiếu với [bài lý thuyết về SQS và visibility timeout](../theory/resilient-architectures/asynchronous-systems/resilient-queues.md).
