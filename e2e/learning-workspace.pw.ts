@@ -384,6 +384,32 @@ test("the knowledge index shows AIF-C01 modules and filters by topic", async ({ 
   await expect(page.getByRole("heading", { level: 1, name: /^RAG, embedding/ })).toBeVisible();
 });
 
+test("AIF-C01 practice loads the bank, scores multiple answers and starts a timed simulation", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, aifCertificationId);
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await nav.getByRole("button", { name: "Câu hỏi luyện tập", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tất cả câu (64)", exact: true })).toBeVisible();
+  await page.getByText("Bộ lọc và tìm kiếm", { exact: true }).click();
+  await page.getByRole("searchbox", { name: "Tìm câu hỏi" }).fill("aif-1-016");
+  const question = page.locator("#hub-item-aif-1-016");
+  await expect(question.getByText("Chọn 2 đáp án", { exact: true })).toBeVisible();
+  await question.getByRole("button", { name: /Amazon Transcribe/ }).click();
+  await question.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
+  await expect(question.getByRole("status")).toContainText("Chưa chính xác");
+  await question.getByRole("button", { name: "Ẩn đáp án", exact: true }).click();
+  await question.getByRole("button", { name: /Amazon Rekognition/ }).click();
+  await question.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
+  await expect(question.getByRole("status")).toContainText("Chính xác");
+  await expect(question.getByText("Đáp án đúng", { exact: true })).toHaveCount(2);
+
+  await nav.getByRole("button", { name: "Thi thử", exact: true }).click();
+  await expect(page.getByText("90 phút", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Bắt đầu bài thi thử" }).click();
+  await expect(page.getByRole("heading", { name: "Bài thi mô phỏng đang diễn ra" })).toBeVisible();
+  await expect(page.locator('article[id^="exam-"]')).toHaveCount(64);
+});
+
 test("browser back and forward restore workspace sections, lessons and certifications", async ({ page }) => {
   await page.goto("/");
   await chooseCertification(page, aifCertificationId);

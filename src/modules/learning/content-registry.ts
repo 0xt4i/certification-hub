@@ -1,4 +1,4 @@
-import { claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
+import { aifCertificationId, claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
 import type { LearningLab } from "./saa-data";
 import type { TheoryModule } from "./domain";
 import generatedContent from "./generated-content.json";
@@ -23,6 +23,7 @@ type PublishedContent = Pick<CertificationLearningContent, "labs" | "modules"> &
 
 const published = new Map(Object.entries(generatedContent as Record<string, PublishedContent>));
 const assessments = new Map<string, NonNullable<CertificationLearningContent["assessment"]>>([
+  [aifCertificationId, { examSize: 65, durationSeconds: 90 * 60, shuffleOptions: true, studyModes: true }],
   [claudeDeveloperProfessionalCertificationId, { examSize: 70, durationSeconds: 120 * 60, shuffleOptions: true, studyModes: true }],
   [saaCertificationId, { examSize: 65, durationSeconds: 130 * 60, shuffleOptions: true, studyModes: true }],
   [claudeDeveloperCertificationId, { examSize: 53, durationSeconds: null, shuffleOptions: true, studyModes: true }],
