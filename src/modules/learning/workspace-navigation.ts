@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { IconName } from "@/components/hub-ui";
 
 export const navigation = [
@@ -35,6 +36,45 @@ export type NavigationTarget = {
   returnToQuestion?: QuestionLocation;
 };
 export type SearchEntry = NavigationTarget & { title: string; detail: string; keywords?: string };
+
+const practiceScopeSchema = z.union([
+  z.object({ kind: z.enum(["lesson", "lab"]), id: z.string().min(1) }),
+  z.object({ kind: z.literal("completedLabs") }),
+]);
+const questionLocationSchema = z.object({
+  section: z.enum(["practice", "exam"]),
+  itemId: z.string().min(1),
+  practiceScope: practiceScopeSchema.optional(),
+});
+const workspaceTargetSchema = z.object({
+  section: z.enum(destinations.map(({ id }) => id)),
+  certificationId: z.string().min(1),
+  itemId: z.string().min(1).optional(),
+  practiceScope: practiceScopeSchema.optional(),
+  openQuestionReader: z.boolean().optional(),
+  returnToQuestion: questionLocationSchema.optional(),
+});
+const workspaceHistoryKey = "certificationHub";
+const workspaceHistorySchema = z.object({
+  [workspaceHistoryKey]: z.object({
+    position: z.int().nonnegative(),
+    target: workspaceTargetSchema,
+  }),
+});
+export type WorkspaceHistoryEntry = z.infer<typeof workspaceHistorySchema>[typeof workspaceHistoryKey];
+
+export function readWorkspaceHistory(state: unknown) {
+  return workspaceHistorySchema.safeParse(state).data?.[workspaceHistoryKey];
+}
+
+export function workspaceHistoryState(target: NavigationTarget, certificationId: string, position: number) {
+  return workspaceHistorySchema.parse({
+    [workspaceHistoryKey]: {
+      position,
+      target: { ...target, certificationId },
+    },
+  });
+}
 
 export function foldSearchText(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "").replaceAll("đ", "d");

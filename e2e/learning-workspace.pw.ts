@@ -384,6 +384,68 @@ test("the knowledge index shows AIF-C01 modules and filters by topic", async ({ 
   await expect(page.getByRole("heading", { level: 1, name: /^RAG, embedding/ })).toBeVisible();
 });
 
+test("browser back and forward restore workspace sections, lessons and certifications", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, aifCertificationId);
+  const picker = page.getByRole("button", { name: "Chọn chứng chỉ", exact: true });
+  await expect(picker).toContainText("AIF-C01");
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Kho kiến thức" }).click();
+  await page.getByRole("searchbox", { name: "Lọc bài học và ghi chú" }).fill("RAG, embedding");
+  await page.getByRole("button", { name: /^Mở bài học RAG, embedding/ }).click();
+  const lesson = page.getByRole("heading", { level: 1, name: /^RAG, embedding/ });
+  await expect(lesson).toBeVisible();
+  await page.getByRole("link", { name: "Tự kiểm tra", exact: true }).click();
+  await expect(page).toHaveURL(/#lesson-section-tu-kiem-tra$/);
+  await page.getByRole("button", { name: "Bài sau", exact: true }).click();
+  const next = page.getByRole("heading", { level: 1, name: /^Pre-training, fine-tuning/ });
+  await expect(next).toBeVisible();
+
+  await page.goBack();
+  await expect(lesson).toBeVisible();
+  await expect(page).toHaveURL(/#lesson-section-tu-kiem-tra$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(lesson).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Kho kiến thức" })).toBeVisible();
+  await page.goBack();
+  await expect(picker).toContainText("AIF-C01");
+  await page.goBack();
+  await expect(picker).toContainText("SAA-C03");
+  await page.goForward();
+  await expect(picker).toContainText("AIF-C01");
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1, name: "Kho kiến thức" })).toBeVisible();
+  await page.goForward();
+  await expect(lesson).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/#lesson-section-tu-kiem-tra$/);
+  await page.goForward();
+  await expect(next).toBeVisible();
+});
+
+test("canceling a browser history certification switch keeps the running exam", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, claudeDeveloperCertificationId);
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
+  await nav.getByRole("button", { name: "Thi thử", exact: true }).click();
+  await page.getByRole("button", { name: "Bắt đầu bài thi thử" }).click();
+  await expect(page.getByRole("heading", { name: "Bài thi mô phỏng đang diễn ra" })).toBeVisible();
+  await page.goBack();
+  const picker = page.getByRole("button", { name: "Chọn chứng chỉ", exact: true });
+  await expect(picker).toContainText("CCDV-F");
+
+  const canceled = page.waitForEvent("dialog").then(async (dialog) => {
+    expect(dialog.message()).toContain("Đổi chứng chỉ");
+    await dialog.dismiss();
+  });
+  await page.goBack();
+  await canceled;
+  await expect(picker).toContainText("CCDV-F");
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Bài thi mô phỏng đang diễn ra" })).toBeVisible();
+});
+
 test("a module lesson opens the reader and keeps notes and progress when moving between lessons", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Lộ trình học" }).click();

@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { builtInCertifications, claudeDeveloperCertificationId, saaCertificationId } from "../certifications/catalog";
 import { ccdvBookmarkBatch, ccdvDefaultBookmarks } from "./ccdv-bookmarks";
@@ -27,8 +27,8 @@ import { combineSaaBanks, createSaaExamPool } from "./saa-question-bank";
 import { readSavedSaaBank, saaBankSetting } from "./saa-question-import";
 import { parseStudyPlan, studyPlanKey } from "./study-plan";
 import type { StudyTask } from "./study-plan";
-import { destinations } from "./workspace-navigation";
-import type { NavigationTarget, SearchEntry } from "./workspace-navigation";
+import { destinations, readWorkspaceHistory, workspaceHistoryState } from "./workspace-navigation";
+import type { NavigationTarget, SearchEntry, WorkspaceHistoryEntry } from "./workspace-navigation";
 import { buildContentSearchEntries, readCertificationSearchEntries } from "./workspace-search";
 import { WorkspaceShell } from "./workspace-shell";
 import { Button, Icon, ViewHeading } from "@/components/hub-ui";
@@ -90,6 +90,7 @@ export function CertificationHub() {
   const [examSubmitted, setExamSubmitted] = useState(false);
   const submitted = useRef(false);
   const requestedFocus = useRef<NavigationTarget | null>(null);
+  const historyEntry = useRef<WorkspaceHistoryEntry | null>(null);
   const activeCertification = certifications.find(({ id }) => id === activeCertificationId);
   const { assessment } = getLearningContent(activeCertificationId);
   const isSaa = activeCertificationId === saaCertificationId;
@@ -146,6 +147,10 @@ export function CertificationHub() {
           ?? available[0];
         setCertifications(available);
         activeId.current = selected.id;
+        const position = readWorkspaceHistory(window.history.state)?.position ?? 0;
+        const state = workspaceHistoryState({ section: "overview" }, selected.id, position);
+        window.history.replaceState(state, "");
+        historyEntry.current = state.certificationHub;
         setActiveCertificationId(selected.id);
         if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
         const savedLanguage = questionLanguageSchema.safeParse(savedQuestionLanguage);
@@ -351,9 +356,9 @@ export function CertificationHub() {
     }
   }
 
-  function navigate(next: NavigationTarget) {
+  function applyNavigation(next: NavigationTarget) {
     if (next.certificationId && next.certificationId !== activeId.current) {
-      if (examStartedAt && !examSubmitted && !window.confirm("Đổi chứng chỉ sẽ kết thúc bài thi mô phỏng đang làm. Tiếp tục?")) return;
+      if (examStartedAt && !examSubmitted && !window.confirm("Đổi chứng chỉ sẽ kết thúc bài thi mô phỏng đang làm. Tiếp tục?")) return false;
       const nextId = next.certificationId;
       activeId.current = nextId;
       setActiveCertificationId(nextId);
@@ -368,7 +373,62 @@ export function CertificationHub() {
     if (next.section === "practice" && (next.itemId || next.practiceScope)) setQuestionModuleFilter("all");
     requestedFocus.current = next;
     setTarget(next);
+    return true;
   }
+
+  function navigate(next: NavigationTarget) {
+    const current = historyEntry.current;
+    if (!current) {
+      applyNavigation(next);
+      return;
+    }
+    const state = workspaceHistoryState(next, next.certificationId ?? activeId.current, current.position + 1);
+    const entry = state.certificationHub;
+    if (!applyNavigation(entry.target)) return;
+    const { hash, pathname, search } = window.location;
+    if (!hash && JSON.stringify(entry.target) === JSON.stringify(current.target)) return;
+    window.history.pushState(state, "", hash ? pathname + search : undefined);
+    historyEntry.current = entry;
+  }
+
+  const restoreNavigation = useEffectEvent((event: PopStateEvent) => {
+    const entry = readWorkspaceHistory(event.state);
+    const current = historyEntry.current;
+    if (!entry || !current) return;
+    if (JSON.stringify(entry.target) !== JSON.stringify(current.target) && !applyNavigation(entry.target)) {
+      window.history.go(current.position - entry.position);
+      return;
+    }
+    historyEntry.current = entry;
+  });
+
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => restoreNavigation(event);
+    function navigateToFragment(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+      if (!link || link.target || link.hasAttribute("download")) return;
+      const current = historyEntry.current;
+      const hash = link.hash;
+      const fragment = hash && document.getElementById(hash.slice(1));
+      if (!current || !fragment) return;
+      event.preventDefault();
+      // Use pushState so the new fragment inherits the App Router's history state.
+      if (hash !== window.location.hash) {
+        const state = workspaceHistoryState(current.target, current.target.certificationId, current.position + 1);
+        window.history.pushState(state, "", hash);
+        historyEntry.current = state.certificationHub;
+      }
+      fragment.focus({ preventScroll: true });
+      fragment.scrollIntoView();
+    }
+    window.addEventListener("popstate", handlePopState);
+    document.addEventListener("click", navigateToFragment);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      document.removeEventListener("click", navigateToFragment);
+    };
+  }, []);
 
   function changeTheme(next: "light" | "dark") {
     setTheme(next);
