@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../certifications/catalog";
+import { claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
 import { getLearningContent, getQuestionBankUrl } from "./content-registry";
 import { loadBuiltInQuestionBank, questionBankSchema } from "./question-bank";
 import { randomizeQuestions, restoreExamQuestions } from "./quiz-session";
@@ -91,6 +91,7 @@ describe("built-in question assets", () => {
     [saaCertificationId, 1345],
     [claudeDeveloperCertificationId, 95],
     [claudeArchitectCertificationId, 166],
+    [claudeDeveloperProfessionalCertificationId, 420],
   ] as const)("serves a valid %s question bank using the certification ID", (id, count) => {
     expect(getQuestionBankUrl(id)?.endsWith(`/question-banks/${id}.json`)).toBe(true);
     expect(readBank(id)).toHaveLength(count);

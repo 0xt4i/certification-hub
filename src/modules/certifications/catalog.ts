@@ -3,6 +3,7 @@ import type { Certification } from "./domain";
 export const saaCertificationId = "aws-saa-c03";
 export const claudeDeveloperCertificationId = "anthropic-ccdv-f";
 export const claudeArchitectCertificationId = "anthropic-ccar-f";
+export const claudeDeveloperProfessionalCertificationId = "anthropic-ccdv-p";
 
 export const builtInCertifications: Certification[] = [
   {
@@ -30,6 +31,15 @@ export const builtInCertifications: Certification[] = [
     examCode: "CCAR-F",
     level: "Foundations",
     description: "166 câu hỏi theo 8 chủ đề kiến trúc Claude, kèm lời giải tiếng Việt và đề thi mô phỏng.",
+    isBuiltIn: true,
+  },
+  {
+    id: claudeDeveloperProfessionalCertificationId,
+    vendor: "Anthropic",
+    name: "Claude Certified Developer – Professional",
+    examCode: "CCDV-P",
+    level: "Professional",
+    description: "Ôn câu hỏi tình huống tiếng Anh với lời giải tiếng Việt và chế độ thi mô phỏng.",
     isBuiltIn: true,
   },
 ];
