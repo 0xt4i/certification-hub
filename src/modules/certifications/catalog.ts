@@ -1,6 +1,7 @@
 import type { Certification } from "./domain";
 
 export const saaCertificationId = "aws-saa-c03";
+export const aifCertificationId = "aws-aif-c01";
 export const claudeDeveloperCertificationId = "anthropic-ccdv-f";
 export const claudeArchitectCertificationId = "anthropic-ccar-f";
 export const claudeDeveloperProfessionalCertificationId = "anthropic-ccdv-p";
@@ -13,6 +14,15 @@ export const builtInCertifications: Certification[] = [
     examCode: "SAA-C03",
     level: "Associate",
     description: "Bộ nội dung học tập minh họa hiện có trong Certification Hub.",
+    isBuiltIn: true,
+  },
+  {
+    id: aifCertificationId,
+    vendor: "Amazon Web Services",
+    name: "AWS Certified AI Practitioner",
+    examCode: "AIF-C01",
+    level: "Foundational",
+    description: "Lộ trình lý thuyết tiếng Việt theo năm miền kiến thức AIF-C01, có ví dụ và câu tự kiểm tra.",
     isBuiltIn: true,
   },
   {

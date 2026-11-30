@@ -11,6 +11,7 @@ content/
 ├── _templates/
 ├── anthropic-ccdv-f/
 ├── anthropic-ccar-f/
+├── aws-aif-c01/
 └── aws-saa-c03/
     ├── theory/
     │   └── secure-architectures/
@@ -35,7 +36,7 @@ content/
 
 Web xếp `order` từ nhỏ đến lớn ở từng cấp. Dùng các số 10, 20, 30 để dễ chèn bài sau này. Tên thư mục và file dùng chữ thường, chữ số và dấu gạch ngang. Giữ nguyên tên file bài học khi đổi tiêu đề để tiến độ, ghi chú và liên kết trong ứng dụng vẫn khớp. Nếu di chuyển note, cập nhật các đường dẫn Markdown tương đối trỏ đến note đó.
 
-Bài nằm trực tiếp trong thư mục module xuất hiện dưới **Bài khác** nếu module có các nhóm chủ đề. Cả ba chứng chỉ dùng chung cấu trúc. Xem một bài đã soạn sẵn trong vault. [Bài IAM](aws-saa-c03/theory/secure-architectures/identity-and-access/secure-iam.md)
+Bài nằm trực tiếp trong thư mục module xuất hiện dưới **Bài khác** nếu module có các nhóm chủ đề. Các chứng chỉ dùng chung cấu trúc. Xem bài đã soạn sẵn trong vault. [Bài IAM của SAA-C03](aws-saa-c03/theory/secure-architectures/identity-and-access/secure-iam.md) · [Bài RAG của AIF-C01](aws-aif-c01/theory/foundation-model-applications/retrieval-and-customization/rag-and-vector-search.md)
 
 ## Soạn nội dung để web tự tạo mục lục
 
