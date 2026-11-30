@@ -389,9 +389,10 @@ test("AIF-C01 practice loads the bank, scores multiple answers and starts a time
   await chooseCertification(page, aifCertificationId);
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
   await nav.getByRole("button", { name: "Câu hỏi luyện tập", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Tất cả câu (64)", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tất cả câu (181)", exact: true })).toBeVisible();
   await page.getByText("Bộ lọc và tìm kiếm", { exact: true }).click();
-  await page.getByRole("searchbox", { name: "Tìm câu hỏi" }).fill("aif-1-016");
+  const search = page.getByRole("searchbox", { name: "Tìm câu hỏi" });
+  await search.fill("aif-1-016");
   const question = page.locator("#hub-item-aif-1-016");
   await expect(question.getByText("Chọn 2 đáp án", { exact: true })).toBeVisible();
   await question.getByRole("button", { name: /Amazon Transcribe/ }).click();
@@ -403,11 +404,28 @@ test("AIF-C01 practice loads the bank, scores multiple answers and starts a time
   await expect(question.getByRole("status")).toContainText("Chính xác");
   await expect(question.getByText("Đáp án đúng", { exact: true })).toHaveCount(2);
 
+  const collection = page.getByLabel("Bộ câu hỏi", { exact: true });
+  await collection.selectOption("Bài test 3");
+  await search.fill("aif-3-008");
+  const threeAnswers = page.locator("#hub-item-aif-3-008");
+  await expect(threeAnswers.getByText("Chọn 3 đáp án", { exact: true })).toBeVisible();
+  for (const answer of [/Amazon Textract/, /Amazon Comprehend/, /summarization chatbot/]) {
+    await threeAnswers.getByRole("button", { name: answer }).click();
+  }
+  await threeAnswers.getByRole("button", { name: "Hiện đáp án", exact: true }).click();
+  await expect(threeAnswers.getByRole("status")).toContainText("Chính xác");
+  await expect(threeAnswers.getByText("Đáp án đúng", { exact: true })).toHaveCount(3);
+
+  await collection.selectOption("Bài test 4");
+  await expect(threeAnswers).toHaveCount(0);
+  await search.fill("aif-4-051");
+  await expect(page.locator("#hub-item-aif-4-051").getByText("Chọn 2 đáp án", { exact: true })).toBeVisible();
+
   await nav.getByRole("button", { name: "Thi thử", exact: true }).click();
   await expect(page.getByText("90 phút", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Bắt đầu bài thi thử" }).click();
   await expect(page.getByRole("heading", { name: "Bài thi mô phỏng đang diễn ra" })).toBeVisible();
-  await expect(page.locator('article[id^="exam-"]')).toHaveCount(64);
+  await expect(page.locator('article[id^="exam-"]')).toHaveCount(65);
 });
 
 test("browser back and forward restore workspace sections, lessons and certifications", async ({ page }) => {
