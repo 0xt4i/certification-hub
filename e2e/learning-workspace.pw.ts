@@ -389,7 +389,7 @@ test("AIF-C01 practice loads the bank, scores multiple answers and starts a time
   await chooseCertification(page, aifCertificationId);
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
   await nav.getByRole("button", { name: "Câu hỏi luyện tập", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Tất cả câu (181)", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tất cả câu (267)", exact: true })).toBeVisible();
   await page.getByText("Bộ lọc và tìm kiếm", { exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Tìm câu hỏi" });
   await search.fill("aif-1-016");
@@ -420,6 +420,16 @@ test("AIF-C01 practice loads the bank, scores multiple answers and starts a time
   await expect(threeAnswers).toHaveCount(0);
   await search.fill("aif-4-051");
   await expect(page.locator("#hub-item-aif-4-051").getByText("Chọn 2 đáp án", { exact: true })).toBeVisible();
+
+  await collection.selectOption("Bài test 5");
+  await search.fill("aif-5-056");
+  await expect(page.locator("#hub-item-aif-5-056").getByRole("heading")).toContainText("few-shot examples");
+  await search.fill("aif-5-058");
+  await expect(page.locator('article[id^="hub-item-"]')).toHaveCount(0);
+
+  await collection.selectOption("Bài test 6");
+  await search.fill("aif-6-053");
+  await expect(page.locator("#hub-item-aif-6-053").getByText("Chọn 2 đáp án", { exact: true })).toBeVisible();
 
   await nav.getByRole("button", { name: "Thi thử", exact: true }).click();
   await expect(page.getByText("90 phút", { exact: true })).toBeVisible();
