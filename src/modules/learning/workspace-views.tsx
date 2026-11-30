@@ -6,7 +6,7 @@ import { CertificationBadge } from "../certifications/certification-badge";
 import { progressPercent } from "./dashboard";
 import type { LearningProgress } from "./dashboard";
 import type { TheoryModule } from "./domain";
-import { getLessonNote } from "./domain";
+import { getLessonNote, groupModuleLessons } from "./domain";
 import { formatStudyDate, studyTaskInputSchema } from "./study-plan";
 import type { StudyTask } from "./study-plan";
 import { foldSearchText } from "./workspace-navigation";
@@ -48,17 +48,49 @@ export function KnowledgeView({ modules, notes, onNavigate }: {
   onNavigate: (target: NavigationTarget) => void;
 }) {
   const [query, setQuery] = useState("");
-  const lessons = modules.flatMap((module) => module.lessons.map((lesson) => ({ lesson, moduleTitle: module.title })));
   const search = foldSearchText(query.trim());
-  const matches = lessons.filter(({ lesson, moduleTitle }) => !search || foldSearchText(`${lesson.title} ${moduleTitle} ${lesson.objective} ${getLessonNote(notes, lesson.id)}`).includes(search));
+  const sections = modules.map((module) => {
+    const topics = groupModuleLessons(module).map((topic) => ({
+      ...topic,
+      lessons: topic.lessons.filter((lesson) => !search || foldSearchText(
+        `${lesson.title} ${module.title} ${module.summary} ${topic.title} ${lesson.objective} ${getLessonNote(notes, lesson.id)}`,
+      ).includes(search)),
+    })).filter((topic) => topic.lessons.length > 0);
+    return { module, topics, count: topics.reduce((total, topic) => total + topic.lessons.length, 0) };
+  }).filter(({ count }) => !search || count > 0);
+  const lessonCount = sections.reduce((total, section) => total + section.count, 0);
+
   return <div className="hub-section-stack">
     <ViewHeading title="Kho kiến thức">Tra cứu mục tiêu bài học và ghi chú của chứng chỉ đang học.</ViewHeading>
-    {lessons.length ? <section className="hub-panel hub-records" aria-label="Chỉ mục bài học">
-      <div className="hub-panel-heading"><div><h2>Bài học và ghi chú</h2><p role="status">{matches.length} bài</p></div><label className="hub-inline-search"><Icon name="search" size={16}/><input type="search" value={query} maxLength={140} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc bài học..." aria-label="Lọc bài học và ghi chú"/></label></div>
-      {matches.length ? <ul>{matches.map(({ lesson, moduleTitle }) => <li key={lesson.id} className="hub-record">
-        <span className="hub-tile"><Icon name="knowledge"/></span><div className="hub-record-copy"><h3>{lesson.title}</h3><p>{moduleTitle} · {lesson.durationMinutes} phút</p><p className="hub-note-excerpt">{notePreview(getLessonNote(notes, lesson.id), lesson.objective)}</p></div>
-        <Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} aria-label={`Mở bài học ${lesson.title}`}>Mở <Icon name="arrow" size={15}/></Button>
-      </li>)}</ul> : <EmptyState icon="search" title="Không tìm thấy bài học">Thử từ khóa khác hoặc xóa bộ lọc.</EmptyState>}
+    {modules.length ? <section className="hub-panel hub-records" aria-label="Chỉ mục bài học">
+      <div className="hub-panel-heading"><div><h2>Module và bài học</h2><p role="status">{sections.length} module · {lessonCount} bài</p></div><label className="hub-inline-search"><Icon name="search" size={16}/><input type="search" value={query} maxLength={140} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc bài học..." aria-label="Lọc bài học và ghi chú"/></label></div>
+      {sections.length ? sections.map(({ module, topics, count }) => (
+        <details key={`${module.id}:${search}`} className="knowledge-module" open={Boolean(search)}>
+          <summary>
+            <h3 className="hub-record">
+              <span className="hub-tile"><Icon name="theory"/></span>
+              <span className="hub-record-copy">
+                <span className="block text-sm font-semibold">{module.title}</span>
+                {module.summary && <span className="knowledge-module-description">{module.summary}</span>}
+              </span>
+              <span className="knowledge-module-count">{count} bài</span>
+              <Icon name="down" size={16}/>
+            </h3>
+          </summary>
+          {topics.map((topic) => <div key={topic.id} className="knowledge-topic">
+            {topic.title && <h4>{topic.title}</h4>}
+            <ul>{topic.lessons.map((lesson) => <li key={lesson.id} className="hub-record">
+              <div className="hub-record-copy">
+                <h5 className="text-sm font-semibold">{lesson.title}</h5>
+                <p>{lesson.durationMinutes} phút</p>
+                <p className="hub-note-excerpt">{notePreview(getLessonNote(notes, lesson.id), lesson.objective)}</p>
+              </div>
+              <Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} aria-label={`Mở bài học ${lesson.title}`}>Mở <Icon name="arrow" size={15}/></Button>
+            </li>)}</ul>
+          </div>)}
+          {!topics.length && <p className="hub-record text-xs text-muted">Module này chưa có bài học.</p>}
+        </details>
+      )) : <EmptyState icon="search" title="Không tìm thấy bài học">Thử từ khóa khác hoặc xóa bộ lọc.</EmptyState>}
     </section> : <EmptyState icon="knowledge" title="Kho kiến thức chưa có bài học" action={<Button onClick={() => onNavigate({ section: "theory" })}>Mở lộ trình học</Button>}>Thêm module và bài học để bắt đầu xây kho kiến thức.</EmptyState>}
   </div>;
 }

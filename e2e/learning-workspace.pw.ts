@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { builtInCertifications, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
+import { aifCertificationId, builtInCertifications, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
 import architectQuestions from "../public/question-banks/anthropic-ccar-f.json";
 import claudeQuestions from "../public/question-banks/anthropic-ccdv-f.json";
 import { ccdvDefaultBookmarks } from "../src/modules/learning/ccdv-bookmarks";
@@ -357,6 +357,31 @@ test("question banks can offer an additional translated language with original f
   await language.selectOption("both:fr");
   await expect(card.getByRole("heading")).toHaveText(first.prompt);
   await expect(card.getByText(french.prompt, { exact: true })).toBeVisible();
+});
+
+test("the knowledge index shows AIF-C01 modules and filters by topic", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, aifCertificationId);
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("button", { name: "Kho kiến thức" }).click();
+  const index = page.getByRole("region", { name: "Chỉ mục bài học" });
+  const modules = index.locator("details");
+  await expect(modules).toHaveCount(5);
+  await expect(index.getByRole("status")).toHaveText("5 module · 22 bài");
+  const application = modules.filter({ has: page.locator("summary").filter({ hasText: "Ứng dụng foundation model" }) });
+  const openRag = index.getByRole("button", { name: /^Mở bài học RAG, embedding/ });
+  await expect(openRag).toBeHidden();
+  await application.locator("summary").press("Enter");
+  await expect(index.getByRole("heading", { name: "RAG và tùy chỉnh mô hình" })).toBeVisible();
+  await expect(openRag).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const search = index.getByRole("searchbox", { name: "Lọc bài học và ghi chú" });
+  await search.fill("rag va tuy chinh mo hinh");
+  await expect(index.getByRole("status")).toHaveText("1 module · 2 bài");
+  await expect(modules).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await openRag.click();
+  await expect(page.getByRole("heading", { level: 1, name: /^RAG, embedding/ })).toBeVisible();
 });
 
 test("a module lesson opens the reader and keeps notes and progress when moving between lessons", async ({ page }) => {
