@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
 import { getLearningContent, getQuestionBankUrl } from "./content-registry";
+import { labEvidence, labIsComplete, readLabProgress, theoryModuleDone } from "./lab-progress";
+import { labRouteSegments, labRouteTarget, labUrl } from "./lab-routes";
 import { loadBuiltInQuestionBank, questionBankSchema } from "./question-bank";
 import { randomizeQuestions, restoreExamQuestions } from "./quiz-session";
 import { saaLabs, scoreQuestions } from "./saa-data";
@@ -14,11 +16,49 @@ function readBank(certificationId: string) {
 
 describe("getLearningContent", () => {
   it("returns SAA labs, lessons and assessment settings", () => {
-    expect(getLearningContent(saaCertificationId)).toEqual({
+    const { handsOn, ...content } = getLearningContent(saaCertificationId);
+    expect(handsOn).toBeDefined();
+    expect(content).toEqual({
       labs: saaLabs,
       modules: saaTheoryModules,
       assessment: { examSize: 65, durationSeconds: 7800, shuffleOptions: true, studyModes: true },
     });
+  });
+
+  it("discovers the four modules, their integration labs and the capstone from Markdown", () => {
+    const { handsOn, labs } = getLearningContent(saaCertificationId);
+    expect(handsOn?.modules.map(({ id }) => id)).toEqual([
+      "secure-architectures", "resilient-architectures", "high-performing-architectures", "cost-optimized-architectures",
+    ]);
+    const integration = labs.filter(({ publication }) => publication?.type === "integration");
+    expect(integration).toHaveLength(4);
+    const capstone = labs.find(({ publication }) => publication?.type === "capstone");
+    expect(capstone?.publication?.prerequisites).toEqual(integration.map(({ id }) => id).sort((a, b) =>
+      ["secure-foundation", "resilient-workloads", "data-platform", "cost-optimization"].indexOf(a) -
+      ["secure-foundation", "resilient-workloads", "data-platform", "cost-optimization"].indexOf(b)));
+    expect(labs.find(({ id }) => id === "iam-role-prefix")?.markdown).toContain("arn:aws:s3:::LAB_BUCKET/bookings/*");
+    expect(labRouteSegments()).toContainEqual(["enterprise-capstone"]);
+    expect(labUrl(labRouteTarget(["iam-sts-session"])!)).toMatch(/\/labs\/iam-sts-session\/$/);
+    const translated = getLearningContent(saaCertificationId, "en").labs.find(({ id }) => id === "secure-vpc");
+    expect(translated?.title).toBe("Secure VPC Design");
+    expect(translated?.publication?.englishPath).toMatch(/\/README\.en\.md$/);
+  });
+
+  it("maps former activity IDs to the same learner evidence and keeps theory separate", () => {
+    const { labs } = getLearningContent(saaCertificationId);
+    const lab = labs.find(({ id }) => id === "iam-users-groups-roles")!;
+    const { progress, invalid } = readLabProgress(saaCertificationId, [{
+      key: "hands-on:aws-saa-c03:validation:secure-iam",
+      value: JSON.stringify({ kind: "validation", id: "secure-iam", data: { evidence: "Read allowed", decision: "", inventory: "", mode: "sandbox" } }),
+    }, {
+      key: "hands-on:aws-saa-c03:study:secure-iam",
+      value: JSON.stringify({ kind: "study", id: "secure-iam", complete: true }),
+    }]);
+    expect(invalid).toBe(false);
+    expect(labEvidence(progress, lab)?.evidence).toBe("Read allowed");
+    expect(labIsComplete(progress, new Set(), lab)).toBe(true);
+    expect(theoryModuleDone(progress, "secure-architectures")).toBeFalsy();
+    expect(labUrl({ section: "labs", certificationId: saaCertificationId, itemId: "hands-on-secure-iam" })).toMatch(/\/iam-users-groups-roles\/$/);
   });
 
   it.each(["custom-certification", "constructor", "__proto__"])("returns an empty workspace for unseeded certification %s", (id) => {

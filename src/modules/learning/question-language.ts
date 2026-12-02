@@ -1,24 +1,19 @@
 import { z } from "zod";
 import type { PracticeQuestion } from "./saa-data";
+import type { WebsiteLanguage } from "./website-language";
 
 export const questionLanguageSetting = "questionLanguage";
-export const defaultQuestionLanguage = "vi";
 export const contentLanguageSchema = z.string().regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/).refine((value) => {
   try { return Intl.getCanonicalLocales(value).length === 1; }
   catch { return false; }
 });
 
-export function preferredTranslation(preference: string) {
-  return preference === "original" ? undefined : preference.replace(/^both:/, "");
+export function getQuestionSourceLanguage(question: PracticeQuestion) {
+  return question.sourceLanguage ?? (question.promptVi ? "en" : bodyLanguage(question.prompt));
 }
 
-export const questionLanguageSchema = z.string().refine((value) => {
-  const language = preferredTranslation(value);
-  return language === undefined || contentLanguageSchema.safeParse(language).success;
-});
-
-export function getQuestionSourceLanguage(question: PracticeQuestion) {
-  return question.sourceLanguage ?? (question.promptVi ? "en" : undefined);
+export function bodyLanguage(text: string): WebsiteLanguage {
+  return /[ĂăĐđĨĩŨũƠơƯư\u1EA0-\u1EF9]/.test(text) ? "vi" : "en";
 }
 
 function getPromptTranslation(question: PracticeQuestion, language: string) {
@@ -30,23 +25,19 @@ export function getOptionTranslation(question: PracticeQuestion, option: Practic
   return options && Object.hasOwn(options, option.id) ? options[option.id] : language === "vi" ? option.translationVi : undefined;
 }
 
-function questionDisplayLanguage(question: PracticeQuestion, preference: string) {
-  const language = preferredTranslation(preference);
-  return language !== getQuestionSourceLanguage(question) ? language : undefined;
+export function getQuestionPrompt(question: PracticeQuestion, preference: WebsiteLanguage) {
+  return getDisplayedQuestion(question, preference).translatedPrompt ?? question.prompt;
 }
 
-export function getQuestionPrompt(question: PracticeQuestion, preference: string) {
-  const language = questionDisplayLanguage(question, preference);
-  return language && !preference.startsWith("both:") ? getPromptTranslation(question, language) ?? question.prompt : question.prompt;
-}
-
-export function getDisplayedQuestion(question: PracticeQuestion, preference: string) {
-  const language = questionDisplayLanguage(question, preference);
+export function getDisplayedQuestion(question: PracticeQuestion, preference: WebsiteLanguage) {
+  const sourceLanguage = getQuestionSourceLanguage(question);
+  const translatedPrompt = preference === sourceLanguage ? undefined : getPromptTranslation(question, preference);
+  const language = translatedPrompt && question.options.every((option) => getOptionTranslation(question, option, preference))
+    ? preference : undefined;
   return {
     language,
-    translatedPrompt: language ? getPromptTranslation(question, language) : undefined,
-    translatedOptions: language !== undefined && question.options.every((option) => getOptionTranslation(question, option, language)),
-    showOriginal: preference.startsWith("both:"),
+    translatedPrompt: language ? translatedPrompt : undefined,
+    displayLanguage: language ?? sourceLanguage,
   };
 }
 

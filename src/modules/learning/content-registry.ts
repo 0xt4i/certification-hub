@@ -1,12 +1,15 @@
 import { aifCertificationId, claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
 import type { LearningLab } from "./saa-data";
 import type { TheoryModule } from "./domain";
+import type { LabProgram } from "./lab-program-schema";
+import type { WebsiteLanguage } from "./website-language";
 import generatedContent from "./generated-content.json";
 import type { NavigationTarget } from "./workspace-navigation";
 
 export type CertificationLearningContent = {
   labs: LearningLab[];
   modules: TheoryModule[];
+  handsOn?: LabProgram;
   assessment?: {
     examSize: number;
     examSizes?: readonly number[];
@@ -16,7 +19,7 @@ export type CertificationLearningContent = {
   };
 };
 
-type PublishedContent = Pick<CertificationLearningContent, "labs" | "modules"> & {
+type PublishedContent = Pick<CertificationLearningContent, "labs" | "modules" | "handsOn"> & {
   lessonPaths: Record<string, string>;
   labPaths: Record<string, string>;
 };
@@ -30,10 +33,15 @@ const assessments = new Map<string, NonNullable<CertificationLearningContent["as
   [claudeArchitectCertificationId, { examSize: 53, examSizes: [15, 30, 53, 60, 166], durationSeconds: null, shuffleOptions: true, studyModes: true }],
 ]);
 
-export function getLearningContent(certificationId: string): CertificationLearningContent {
-  const { labs = [], modules = [] } = published.get(certificationId) ?? {};
+export function getLearningContent(certificationId: string, language?: WebsiteLanguage): CertificationLearningContent {
+  const { labs = [], modules = [], handsOn } = published.get(certificationId) ?? {};
   const assessment = assessments.get(certificationId);
-  return { labs, modules, ...(assessment ? { assessment } : {}) };
+  const program = handsOn && language === "en" ? {
+    ...handsOn, ...handsOn.english,
+    modules: handsOn.modules.map((module) => ({ ...module, ...module.english })),
+  } : handsOn;
+  const localizedLabs = language === "en" ? labs.map((lab) => lab.english ? { ...lab, ...lab.english } : lab) : labs;
+  return { labs: localizedLabs, modules, ...(program ? { handsOn: program } : {}), ...(assessment ? { assessment } : {}) };
 }
 
 export function getQuestionBankUrl(certificationId: string): string | undefined {
@@ -44,19 +52,37 @@ export function getQuestionBankUrl(certificationId: string): string | undefined 
 
 export const learningAssetRoot = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/learning/`;
 
-export function getLearningDocumentUrl(certificationId: string, section: "theory" | "labs", id: string) {
-  const paths = published.get(certificationId)?.[section === "theory" ? "lessonPaths" : "labPaths"];
+export function getLearningDocumentUrl(certificationId: string, section: "theory" | "labs", id: string, language?: WebsiteLanguage) {
+  if (section !== "labs") return undefined;
+  const content = published.get(certificationId);
+  const english = language === "en" && content?.labs.find((lab) => lab.id === id)?.publication?.englishPath;
+  if (english) return `${learningAssetRoot}${english}`;
+  const paths = content?.labPaths;
   if (paths && Object.hasOwn(paths, id)) return `${learningAssetRoot}${paths[id]}`;
 }
 
 const markdownTargets = new Map<string, NavigationTarget>();
-for (const [certificationId, { lessonPaths, labPaths }] of published) {
-  for (const [itemId, filename] of Object.entries(lessonPaths)) markdownTargets.set(`${learningAssetRoot}${filename}`, { certificationId, section: "theory", itemId });
+for (const [certificationId, { modules, lessonPaths, labPaths, labs, handsOn }] of published) {
+  for (const lesson of modules.flatMap(({ lessons }) => lessons)) {
+    const filename = lessonPaths[lesson.id];
+    if (filename) markdownTargets.set(`${learningAssetRoot}${filename}`, { certificationId, section: "labs", itemId: lesson.relatedLabIds[0] });
+  }
   for (const [itemId, filename] of Object.entries(labPaths)) markdownTargets.set(`${learningAssetRoot}${filename}`, { certificationId, section: "labs", itemId });
+  for (const lab of labs) {
+    for (const filename of [lab.publication?.englishPath, lab.publication?.legacyPath]) {
+      if (filename) markdownTargets.set(`${learningAssetRoot}${filename}`, { certificationId, section: "labs", itemId: lab.id });
+    }
+  }
+  for (const labModule of handsOn?.modules ?? []) {
+    const target = { certificationId, section: "labs", itemId: `hands-on-module-${labModule.id}` } as const;
+    markdownTargets.set(`${learningAssetRoot}${labModule.documentPath}`, target);
+    if (labModule.english) markdownTargets.set(`${learningAssetRoot}${labModule.english.documentPath}`, target);
+  }
 }
 
 export function getLearningDocumentTarget(pathname: string) {
-  return markdownTargets.get(pathname);
+  try { return markdownTargets.get(decodeURIComponent(pathname)); }
+  catch { return undefined; }
 }
 
 export function localTheoryModules(defaults: TheoryModule[], modules: TheoryModule[]) {

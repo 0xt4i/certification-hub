@@ -21,6 +21,7 @@ const iconPaths = {
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   down: <path d="m7 10 5 5 5-5"/>,
   right: <path d="m9 6 6 6-6 6"/>,
+  left: <path d="m15 6-6 6 6 6"/>,
   arrow: <path d="M4 12h15m-6-6 6 6-6 6"/>,
   plus: <path d="M12 5v14M5 12h14"/>,
   check: <path d="m5 12 4 4L19 6"/>,
@@ -47,6 +48,6 @@ export function EmptyState({ icon, title, children, action }: { icon: IconName; 
   return <div className="hub-empty"><span className="hub-tile"><Icon name={icon}/></span><h2>{title}</h2><p>{children}</p>{action}</div>;
 }
 
-export function ViewHeading({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
-  return <div className="hub-view-heading"><div><h1 id="hub-view-title" tabIndex={-1}>{title}</h1><p>{children}</p></div>{actions && <div className="hub-actions">{actions}</div>}</div>;
+export function ViewHeading({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  return <div className="hub-view-heading"><div><h1 id="hub-view-title" tabIndex={-1}>{title}</h1>{children && <p>{children}</p>}</div>{actions && <div className="hub-actions">{actions}</div>}</div>;
 }

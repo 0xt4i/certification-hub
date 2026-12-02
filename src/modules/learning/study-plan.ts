@@ -21,6 +21,6 @@ export function parseStudyPlan(value: string | undefined): StudyTask[] {
   return studyPlanSchema.parse(JSON.parse(value));
 }
 
-export function formatStudyDate(date: string) {
-  return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+export function formatStudyDate(date: string, locale = "vi-VN") {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }

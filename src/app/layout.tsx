@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./fonts/fonts.css";
 import "./globals.css";
+import "./lab-docs.css";
 
 export const metadata: Metadata = {
   title: "Certification Hub",

@@ -28,8 +28,10 @@ describe("SAA learning connections", () => {
     expect(related?.lessons.map(({ id }) => id) ?? []).not.toContain("kinesis-streaming-basics");
   });
 
-  it("populates every lab, deduplicates scoped practice and keeps twin question links", () => {
-    for (const lab of saaLabs) expect(connections.questionsByLab.get(lab.id)?.length).toBeGreaterThan(0);
+  it("preserves practice links for migrated labs, deduplicates scoped practice and keeps twin question links", () => {
+    for (const lab of saaLabs.filter(({ trackId }) => trackId !== "hands-on")) {
+      expect(connections.questionsByLab.get(lab.id)?.length).toBeGreaterThan(0);
+    }
     for (const group of [...connections.questionsByLesson.values(), ...connections.questionsByLab.values()]) {
       const ids = new Set(group.map(({ id }) => id));
       expect(group.some(({ duplicateOf }) => duplicateOf && ids.has(duplicateOf))).toBe(false);

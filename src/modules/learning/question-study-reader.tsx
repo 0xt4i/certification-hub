@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/hub-ui";
 import type { QuestionAnnotation, QuestionHighlight } from "../certifications/domain";
 import { getDisplayedQuestion, getOptionTranslation, getQuestionField, getQuestionPrompt } from "./question-language";
-import { QuestionLanguageContext } from "./question-language-select";
+import { useUiText, WebsiteLanguageContext } from "./website-language-context";
 import { correctOptions, isAnswerCorrect, isQuestionAnswered } from "./saa-data";
 import type { PracticeQuestion, QuizAnswers } from "./saa-data";
 import { OptionList, QuestionExplanation, QuestionPrompt } from "./question-options";
@@ -41,6 +41,9 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
   onToolChange: (tool: StudyTool) => void;
   onSave: (value: QuestionAnnotation) => void;
 }) {
+  const t = useUiText();
+  const targetLanguage = useContext(WebsiteLanguageContext);
+  const sourceLanguage = targetLanguage === "vi" ? "en" : "vi";
   const [input, setInput] = useState("");
   const [translation, setTranslation] = useState<{ state: "loading" | "ready" | "fallback"; text: string; sourceLanguage: string }>();
   const [highlightMessage, setHighlightMessage] = useState("");
@@ -52,10 +55,10 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
     return getQuestionField(question, range.field).text?.slice(range.start, range.end) ?? "";
   }
   const selected = selection ? selectedText(selection).trim() : "";
-  const selectedLanguage = selection ? getQuestionField(question, selection.field).language : "en";
-  const selectionIsVietnamese = selectedLanguage.split("-")[0] === "vi";
+  const selectedLanguage = selection ? getQuestionField(question, selection.field).language : sourceLanguage;
+  const selectionMatchesTarget = selectedLanguage.split("-")[0] === targetLanguage;
 
-  async function translate(value: string, sourceLanguage = "en") {
+  async function translate(value: string, source: string = sourceLanguage) {
     const text = value.trim().slice(0, textLimit);
     if (!text) return;
     setInput(text);
@@ -64,20 +67,20 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
     request.current = controller;
     const translator = (window as Window & { Translator?: BrowserTranslator }).Translator;
     if (!translator) {
-      setTranslation({ state: "fallback", text, sourceLanguage });
+      setTranslation({ state: "fallback", text, sourceLanguage: source });
       return;
     }
-    setTranslation({ state: "loading", text, sourceLanguage });
+    setTranslation({ state: "loading", text, sourceLanguage: source });
     try {
-      const engine = await translator.create({ sourceLanguage, targetLanguage: "vi", signal: controller.signal });
+      const engine = await translator.create({ sourceLanguage: source, targetLanguage, signal: controller.signal });
       try {
         const result = await engine.translate(text, { signal: controller.signal });
-        if (!controller.signal.aborted) setTranslation({ state: "ready", text: result, sourceLanguage });
+        if (!controller.signal.aborted) setTranslation({ state: "ready", text: result, sourceLanguage: source });
       } finally {
         engine.destroy();
       }
     } catch {
-      if (!controller.signal.aborted) setTranslation({ state: "fallback", text, sourceLanguage });
+      if (!controller.signal.aborted) setTranslation({ state: "fallback", text, sourceLanguage: source });
     }
   }
 
@@ -95,58 +98,58 @@ function QuestionTools({ question, selection, annotation, tool, onToolChange, on
     setHighlightMessage("Đã lưu đoạn tô sáng.");
   }
 
-  return <section id="question-study-tools" tabIndex={-1} className="hub-panel question-tools" aria-label="Công cụ đọc câu hỏi">
-    <div ref={toolGroup} role="group" aria-label="Chọn công cụ" className="hub-actions question-tool-group">
-      <Button aria-pressed={tool === "translate"} variant={tool === "translate" ? "primary" : "quiet"} onClick={() => onToolChange("translate")}>Dịch</Button>
-      <Button aria-pressed={tool === "highlight"} variant={tool === "highlight" ? "primary" : "quiet"} onClick={() => onToolChange("highlight")}>Tô sáng</Button>
-      <Button aria-pressed={tool === "note"} variant={tool === "note" ? "primary" : "quiet"} onClick={() => onToolChange("note")}>Ghi chú</Button>
+  return <section id="question-study-tools" tabIndex={-1} className="hub-panel question-tools" aria-label={t("Công cụ đọc câu hỏi")}>
+    <div ref={toolGroup} role="group" aria-label={t("Chọn công cụ")} className="hub-actions question-tool-group">
+      <Button aria-pressed={tool === "translate"} variant={tool === "translate" ? "primary" : "quiet"} onClick={() => onToolChange("translate")}>{t("Dịch")}</Button>
+      <Button aria-pressed={tool === "highlight"} variant={tool === "highlight" ? "primary" : "quiet"} onClick={() => onToolChange("highlight")}>{t("Tô sáng")}</Button>
+      <Button aria-pressed={tool === "note"} variant={tool === "note" ? "primary" : "quiet"} onClick={() => onToolChange("note")}>{t("Ghi chú")}</Button>
     </div>
     {tool === "translate" && <div className="question-tool-content">
       <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void translate(input); }}>
-        <label htmlFor="question-translate-input" className="block text-sm font-semibold">Dịch Anh–Việt</label>
+        <label htmlFor="question-translate-input" className="block text-sm font-semibold">{t("Dịch Anh–Việt")}</label>
         <textarea id="question-translate-input" className="question-input" rows={3} maxLength={textLimit} value={input}
-          placeholder="Nhập hoặc dán đoạn tiếng Anh" onChange={(event) => {
+          placeholder={t("Nhập hoặc dán đoạn tiếng Anh")} onChange={(event) => {
             request.current?.abort();
             setInput(event.target.value);
             setTranslation(undefined);
           }}/>
-        <Button type="submit" disabled={!input.trim() || translation?.state === "loading"}>Dịch đoạn đã nhập</Button>
+        <Button type="submit" disabled={!input.trim() || translation?.state === "loading"}>{t("Dịch đoạn đã nhập")}</Button>
       </form>
-      <Button className="mt-2" onClick={() => void translate(selected, selectedLanguage)} disabled={!selected || selectionIsVietnamese || translation?.state === "loading"}>Dịch đoạn đang chọn</Button>
-      {!selected && <p className="mt-2 text-xs text-muted">Chọn một đoạn trong câu hỏi hoặc một lựa chọn để dịch.</p>}
-      {selected && selectionIsVietnamese && <p className="mt-2 text-xs text-muted">Đoạn đã chọn đang hiển thị bằng tiếng Việt.</p>}
+      <Button className="mt-2" onClick={() => void translate(selected, selectedLanguage)} disabled={!selected || selectionMatchesTarget || translation?.state === "loading"}>{t("Dịch đoạn đang chọn")}</Button>
+      {!selected && <p className="mt-2 text-xs text-muted">{t("Chọn một đoạn trong câu hỏi hoặc một lựa chọn để dịch.")}</p>}
+      {selected && selectionMatchesTarget && <p className="mt-2 text-xs text-muted">{t("Đoạn đã chọn đang hiển thị bằng tiếng Việt.")}</p>}
       {translation && <div role="status" className="mt-3 space-y-2 text-sm leading-6">
-        {translation.state === "loading" && <p>Đang chuẩn bị bản dịch…</p>}
+        {translation.state === "loading" && <p>{t("Đang chuẩn bị bản dịch…")}</p>}
         {translation.state === "ready" && <p className="whitespace-pre-wrap">{translation.text}</p>}
         {translation.state === "fallback" && <>
-          <p>Trình duyệt này chưa dịch tại chỗ. Bạn có thể mở đoạn văn trong Google Dịch.</p>
+          <p>{t("Trình duyệt này chưa dịch tại chỗ. Bạn có thể mở đoạn văn trong Google Dịch.")}</p>
           <a target="_blank" rel="noreferrer" className="font-semibold text-accent-ink underline"
-            href={`https://translate.google.com/?sl=${encodeURIComponent(translation.sourceLanguage)}&tl=vi&text=${encodeURIComponent(translation.text)}&op=translate`}>Mở Google Dịch</a>
+            href={`https://translate.google.com/?sl=${encodeURIComponent(translation.sourceLanguage)}&tl=${targetLanguage}&text=${encodeURIComponent(translation.text)}&op=translate`}>{t("Mở Google Dịch")}</a>
         </>}
       </div>}
     </div>}
     {tool === "highlight" && <div className="question-tool-content">
-      <p className="mb-3 text-sm text-muted">{selected || "Chọn đoạn cần tô sáng trong câu hỏi hoặc một lựa chọn."}</p>
-      <Button onClick={saveHighlight} disabled={!selected}>Tô sáng đoạn đã chọn</Button>
-      <p role="status" className="mt-2 text-xs text-muted">{highlightMessage}</p>
+      <p className="mb-3 text-sm text-muted">{selected || t("Chọn đoạn cần tô sáng trong câu hỏi hoặc một lựa chọn.")}</p>
+      <Button onClick={saveHighlight} disabled={!selected}>{t("Tô sáng đoạn đã chọn")}</Button>
+      <p role="status" className="mt-2 text-xs text-muted">{t(highlightMessage)}</p>
       <ul className="mt-2 space-y-2">
         {annotation.highlights.map((range, index) => <li key={`${range.field}:${range.start}:${range.end}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg bg-surface-muted px-3 py-2 text-sm leading-5">
           <span className="[overflow-wrap:anywhere]">{selectedText(range)}</span>
-          <Button variant="quiet" className="whitespace-nowrap" aria-label={`Xóa tô sáng đoạn ${index + 1}`}
-            onClick={() => onSave({ ...annotation, highlights: annotation.highlights.filter((item) => item !== range) })}>Xóa</Button>
+          <Button variant="quiet" className="whitespace-nowrap" aria-label={t("Xóa tô sáng đoạn {0}", index + 1)}
+            onClick={() => onSave({ ...annotation, highlights: annotation.highlights.filter((item) => item !== range) })}>{t("Xóa")}</Button>
         </li>)}
       </ul>
       {annotation.highlights.length > 0 && <Button variant="quiet" className="mt-2" onClick={() => {
         onSave({ ...annotation, highlights: [] });
         setHighlightMessage("Đã xóa tất cả tô sáng của câu này.");
         toolGroup.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus({ preventScroll: true });
-      }}>Xóa tất cả tô sáng</Button>}
+      }}>{t("Xóa tất cả tô sáng")}</Button>}
     </div>}
     {tool === "note" && <div className="question-tool-content">
-      <label htmlFor="question-note-input" className="mb-2 block text-sm font-semibold">Ghi chú cho câu này</label>
+      <label htmlFor="question-note-input" className="mb-2 block text-sm font-semibold">{t("Ghi chú cho câu này")}</label>
       <textarea id="question-note-input" className="question-input" rows={5} maxLength={4000} value={annotation.note}
         onChange={(event) => onSave({ ...annotation, note: event.target.value })}/>
-      <p className="mt-1 text-xs text-muted">Tự lưu trên thiết bị này.</p>
+      <p className="mt-1 text-xs text-muted">{t("Tự lưu trên thiết bị này.")}</p>
     </div>}
   </section>;
 }
@@ -219,7 +222,8 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   onAnswerVisibilityChange: (visible: boolean) => void;
   relatedLearning?: ReactNode;
 }) {
-  const questionLanguage = useContext(QuestionLanguageContext);
+  const t = useUiText();
+  const questionLanguage = useContext(WebsiteLanguageContext);
   const [selection, setSelection] = useState<{ range: QuestionHighlight; preference: string }>();
   const [clipboardMessage, setClipboardMessage] = useState("");
   const reader = useRef<HTMLElement>(null);
@@ -248,14 +252,14 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   }, [questionLanguage]);
 
   async function copyQuestion() {
-    const { language, translatedOptions, showOriginal } = getDisplayedQuestion(question, questionLanguage);
+    const { language } = getDisplayedQuestion(question, questionLanguage);
     const options = question.options.map((option, index) => {
-      const translation = language && translatedOptions && !showOriginal ? getOptionTranslation(question, option, language) : undefined;
-      return `${String.fromCharCode(65 + index)}. ${translation ?? option.text}${correctOptions(question).includes(option.id) ? " (đáp án trong bộ luyện tập)" : ""}`;
+      const translation = language ? getOptionTranslation(question, option, language) : undefined;
+      return `${String.fromCharCode(65 + index)}. ${translation ?? option.text}${correctOptions(question).includes(option.id) ? t(" (đáp án trong bộ luyện tập)") : ""}`;
     });
     try {
       await navigator.clipboard.writeText([
-        "Giải thích câu hỏi sau bằng tiếng Việt và nêu lý do loại từng lựa chọn.",
+        t("Giải thích câu hỏi sau bằng tiếng Việt và nêu lý do loại từng lựa chọn."),
         getQuestionPrompt(question, questionLanguage),
         ...options,
       ].join("\n\n"));
@@ -267,46 +271,46 @@ function QuestionStudyCard({ question, questions, index, selectedId, answers, bo
   return <div className="question-study-layout">
     <article ref={reader} id={`hub-item-${question.id}`} tabIndex={-1} className="hub-panel question-study-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-accent-ink">Câu {index + 1}/{questions.length} · {question.domain}</p>
+        <p className="text-sm font-semibold text-accent-ink">{t("Câu")}{" "}{index + 1}/{questions.length} · {t(question.domain)}</p>
         <Button variant="quiet" aria-pressed={marked.has(question.id)} onClick={() => bookmarks.onToggle(question.id)}>
-          {marked.has(question.id) ? "Bỏ đánh dấu" : "Đánh dấu câu"}
+          {marked.has(question.id) ? t("Bỏ đánh dấu") : t("Đánh dấu câu")}
         </Button>
       </div>
-      <a href="#question-study-tools" className="question-tool-jump mt-2 inline-block text-sm text-accent-ink underline">Dịch, tô sáng và ghi chú</a>
+      <a href="#question-study-tools" className="question-tool-jump mt-2 inline-block text-sm text-accent-ink underline">{t("Dịch, tô sáng và ghi chú")}</a>
       <QuestionPrompt question={question} highlights={annotation.highlights} headingRef={heading}
         className="mt-3 select-text whitespace-pre-line text-lg font-semibold leading-relaxed"/>
       <OptionList question={question} selected={selectedId} onSelect={(id) => onChoose(question, id)}
         revealAnswer={reveal} highlights={annotation.highlights}/>
       {reveal && selectedId && <p role="status" className="mt-3 text-sm font-semibold">
-        {isAnswerCorrect(question, selectedId) ? "Chính xác" : "Chưa chính xác"}
+        {isAnswerCorrect(question, selectedId) ? t("Chính xác") : t("Chưa chính xác")}
       </p>}
       <div className="hub-actions mt-5">
-        <Button disabled={index === 0} onClick={() => move(index - 1)}>Câu trước</Button>
-        <Button variant="secondary" aria-pressed={reveal} onClick={() => onAnswerVisibilityChange(!reveal)}>{reveal ? "Ẩn đáp án" : "Hiện đáp án"}</Button>
-        <Button disabled={index + 1 === questions.length} onClick={() => move(index + 1)}>Câu tiếp</Button>
-        {selectedId && <Button variant="quiet" onClick={() => onClear(question.id)}>Làm lại câu này</Button>}
+        <Button disabled={index === 0} onClick={() => move(index - 1)}>{t("Câu trước")}</Button>
+        <Button variant="secondary" aria-pressed={reveal} onClick={() => onAnswerVisibilityChange(!reveal)}>{reveal ? t("Ẩn đáp án") : t("Hiện đáp án")}</Button>
+        <Button disabled={index + 1 === questions.length} onClick={() => move(index + 1)}>{t("Câu tiếp")}</Button>
+        {selectedId && <Button variant="quiet" onClick={() => onClear(question.id)}>{t("Làm lại câu này")}</Button>}
       </div>
       {reveal && <details className="question-filters mt-4">
-        <summary>Giải thích</summary>
+        <summary>{t("Giải thích")}</summary>
         {question.explanation ? <div className="mt-2"><QuestionExplanation question={question}/></div> : <>
-          <p className="mt-2 leading-6">Bộ câu hỏi gốc chỉ cung cấp đáp án đúng. Bạn có thể sao chép câu hỏi để tra cứu thêm.</p>
-          <Button variant="quiet" className="mt-2" onClick={() => void copyQuestion()}>Sao chép để hỏi AI</Button>
+          <p className="mt-2 leading-6">{t("Bộ câu hỏi gốc chỉ cung cấp đáp án đúng. Bạn có thể sao chép câu hỏi để tra cứu thêm.")}</p>
+          <Button variant="quiet" className="mt-2" onClick={() => void copyQuestion()}>{t("Sao chép để hỏi AI")}</Button>
         </>}
-        {clipboardMessage && <p role="status" className="mt-2">{clipboardMessage}</p>}
+        {clipboardMessage && <p role="status" className="mt-2">{t(clipboardMessage)}</p>}
       </details>}
       {relatedLearning}
     </article>
     <aside className="space-y-4">
-      <QuestionTools question={question} selection={selection?.preference === questionLanguage ? selection.range : undefined} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
-      <nav className="hub-panel question-tools" aria-label="Chuyển đến câu ôn tập">
-        <h3 className="font-semibold">Danh sách câu hỏi</h3>
-        <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length} đã trả lời{reviewed.size > 0 && ` · Đúng ${correct}/${reviewed.size} câu đã xem`}</p>
+      <QuestionTools key={questionLanguage} question={question} selection={selection?.preference === questionLanguage ? selection.range : undefined} annotation={annotation} onSave={onSave} tool={tool} onToolChange={onToolChange}/>
+      <nav className="hub-panel question-tools" aria-label={t("Chuyển đến câu ôn tập")}>
+        <h3 className="font-semibold">{t("Danh sách câu hỏi")}</h3>
+        <p className="mt-1 text-sm text-muted">{answered.size}/{questions.length}{" "}{t("đã trả lời")}{reviewed.size > 0 && t(" · Đúng {0}/{1} câu đã xem", correct, reviewed.size)}</p>
         <div ref={questionMap} className="question-map mt-3">
           {questions.map(({ id }, position) => {
             const result = reviewed.get(id);
             const status = result === true ? ", đúng" : result === false ? ", sai" : answered.has(id) ? ", đã trả lời" : "";
             return <button type="button" key={id} aria-current={position === index ? "step" : undefined}
-              aria-label={`Câu ${position + 1}${status}${marked.has(id) ? ", đã đánh dấu" : ""}`}
+              aria-label={t("Câu {0}{1}{2}", position + 1, status, marked.has(id) ? ", đã đánh dấu" : "")}
               data-result={result === undefined ? undefined : result ? "correct" : "incorrect"}
               data-answered={answered.has(id)} onClick={() => move(position)}>{position + 1}{marked.has(id) && "★"}</button>;
           })}

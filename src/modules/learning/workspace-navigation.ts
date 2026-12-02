@@ -8,22 +8,21 @@ export const navigation = [
     { id: "planner", label: "Kế hoạch học" },
   ] },
   { label: "Học tập", items: [
-    { id: "theory", label: "Lộ trình học" },
-    { id: "knowledge", label: "Kho kiến thức" },
+    { id: "labs", label: "Nhật ký lab" },
     { id: "materials", label: "Thư viện tài liệu" },
     { id: "flashcards", label: "Flashcards" },
   ] },
   { label: "Luyện tập", items: [
     { id: "practice", label: "Câu hỏi luyện tập" },
     { id: "exam", label: "Thi thử" },
-    { id: "labs", label: "Thực hành lab" },
     { id: "analytics", label: "Phân tích học tập" },
   ] },
 ] as const satisfies readonly { label: string; items: readonly { id: IconName; label: string }[] }[];
 
 export const settings = { id: "settings", label: "Cài đặt" } as const;
 export const destinations = [...navigation[0].items, ...navigation[1].items, ...navigation[2].items, settings];
-export type Section = (typeof destinations)[number]["id"];
+const archivedSections = ["theory", "knowledge"] as const;
+export type Section = (typeof destinations)[number]["id"] | (typeof archivedSections)[number];
 
 export type PracticeScope = { kind: "lesson" | "lab"; id: string } | { kind: "completedLabs" };
 export type QuestionLocation = { section: "practice" | "exam"; itemId: string; practiceScope?: PracticeScope };
@@ -34,9 +33,9 @@ export type NavigationTarget = {
   practiceScope?: PracticeScope;
   openQuestionReader?: boolean;
   returnToQuestion?: QuestionLocation;
+  fragment?: string;
 };
 export type SearchEntry = NavigationTarget & { title: string; detail: string; keywords?: string };
-
 const practiceScopeSchema = z.union([
   z.object({ kind: z.enum(["lesson", "lab"]), id: z.string().min(1) }),
   z.object({ kind: z.literal("completedLabs") }),
@@ -47,12 +46,13 @@ const questionLocationSchema = z.object({
   practiceScope: practiceScopeSchema.optional(),
 });
 const workspaceTargetSchema = z.object({
-  section: z.enum(destinations.map(({ id }) => id)),
+  section: z.enum([...destinations.map(({ id }) => id), ...archivedSections]),
   certificationId: z.string().min(1),
   itemId: z.string().min(1).optional(),
   practiceScope: practiceScopeSchema.optional(),
   openQuestionReader: z.boolean().optional(),
   returnToQuestion: questionLocationSchema.optional(),
+  fragment: z.string().min(1).max(300).optional(),
 });
 const workspaceHistoryKey = "certificationHub";
 const workspaceHistorySchema = z.object({
@@ -64,14 +64,23 @@ const workspaceHistorySchema = z.object({
 export type WorkspaceHistoryEntry = z.infer<typeof workspaceHistorySchema>[typeof workspaceHistoryKey];
 
 export function readWorkspaceHistory(state: unknown) {
-  return workspaceHistorySchema.safeParse(state).data?.[workspaceHistoryKey];
+  const entry = workspaceHistorySchema.safeParse(state).data?.[workspaceHistoryKey];
+  return entry && { ...entry, target: { ...activeWorkspaceTarget(entry.target), certificationId: entry.target.certificationId } };
+}
+
+export function activeWorkspaceTarget(target: NavigationTarget): NavigationTarget {
+  if (target.section === "theory" || target.section === "knowledge") {
+    return { section: "labs", certificationId: target.certificationId, returnToQuestion: target.returnToQuestion };
+  }
+  if (target.practiceScope?.kind === "lesson") return { ...target, practiceScope: undefined };
+  return target;
 }
 
 export function workspaceHistoryState(target: NavigationTarget, certificationId: string, position: number) {
   return workspaceHistorySchema.parse({
     [workspaceHistoryKey]: {
       position,
-      target: { ...target, certificationId },
+      target: { ...activeWorkspaceTarget(target), certificationId },
     },
   });
 }

@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { materialLinkSchema } from "../materials/validation";
 import type { TheoryModule } from "./domain";
 import type { LearningLab } from "./saa-data";
+import type { WebsiteLanguage } from "./website-language";
 
 export const lessonContentInput = z.object({
   title: z.string().trim().min(1, "Nhập tên bài học.").max(160),
@@ -12,6 +14,7 @@ export const lessonContentInput = z.object({
 
 export const labContentInput = z.object({
   title: z.string().trim().min(1, "Nhập tên lab.").max(160),
+  sourceUrl: z.union([z.literal(""), materialLinkSchema]).optional(),
   domain: z.string().trim().max(120),
   difficulty: z.enum(["Cơ bản", "Trung cấp", "Nâng cao"]),
   duration: z.string().trim().min(1, "Nhập thời lượng dự kiến.").max(40),
@@ -22,18 +25,25 @@ export const labContentInput = z.object({
   markdown: z.string().max(50_000).optional(),
   region: z.string().trim().max(100),
   costNote: z.string().trim().max(1000),
-}).refine(({ scenario, steps, markdown }) => Boolean(markdown?.trim() || (scenario && steps.length)),
-  "Nhập nội dung Markdown hoặc điền tình huống và ít nhất một bước thực hành.");
+}).refine(({ scenario, steps, markdown, sourceUrl }) => Boolean(sourceUrl || markdown?.trim() || (scenario && steps.length)),
+  "Nhập nguồn tham khảo, nội dung Markdown hoặc tình huống và ít nhất một bước thực hành.");
+
+export const labJournalInput = z.object({
+  markdown: z.string().max(50_000, "Nhật ký tối đa 50.000 ký tự."),
+  date: z.iso.date().optional(),
+});
 
 const id = z.string().min(1).max(160);
 const contentEditSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("lesson"), id, data: lessonContentInput }),
   z.object({ kind: z.literal("lab"), id, data: labContentInput }),
+  z.object({ kind: z.literal("lab-journal"), id, data: labJournalInput }),
 ]);
 
 export type ContentEdit = z.infer<typeof contentEditSchema>;
 export type LessonContentInput = z.infer<typeof lessonContentInput>;
 export type LabContentInput = z.infer<typeof labContentInput>;
+export type LabJournalInput = z.infer<typeof labJournalInput>;
 
 export function contentEditPrefix(certificationId: string) {
   return `learning-content:${encodeURIComponent(certificationId)}:`;
@@ -74,15 +84,21 @@ export function applyLessonEdits(modules: TheoryModule[], edits: ContentEdit[]):
   }));
 }
 
-export function applyLabEdits(defaults: LearningLab[], edits: ContentEdit[]): LearningLab[] {
-  const labs = new Map(defaults.map((lab) => [lab.id, lab]));
+export function applyLabEdits(defaults: LearningLab[], edits: ContentEdit[], language: WebsiteLanguage = "vi"): LearningLab[] {
+  const labs = new Map(defaults.map((lab) => [lab.id, language === "en" && lab.english ? { ...lab, ...lab.english } : lab]));
+  const journals = new Map(edits.flatMap((edit) =>
+    edit.kind === "lab-journal" ? [[edit.id, edit.data] as const] : []));
   for (const edit of edits) {
     if (edit.kind !== "lab") continue;
+    if (labs.get(edit.id)?.publication) continue;
     const original = labs.get(edit.id) ?? {
       id: edit.id, trackId: "personal", trackName: "Lab cá nhân", moduleCode: "personal",
       moduleName: "Thực hành tự tạo", sourceType: "original" as const, relatedQuestionIds: [],
     };
     labs.set(edit.id, { ...original, ...edit.data });
   }
-  return [...labs.values()];
+  return [...labs.values()].map((lab) => {
+    const journal = journals.get(lab.id);
+    return journal === undefined ? lab : { ...lab, journal: journal.markdown, journalDate: journal.date };
+  });
 }

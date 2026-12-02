@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSON_SCHEMA, load } from "js-yaml";
 import { z } from "zod";
-import { builtInCertifications } from "../src/modules/certifications/catalog.ts";
+import { builtInCertifications, saaCertificationId } from "../src/modules/certifications/catalog.ts";
+import { readLabProgram } from "./read-lab-program.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const vault = path.join(root, "content");
@@ -32,8 +33,12 @@ const labProperties = z.object({
   services: z.array(title(100)).max(20).default([]),
   scenario: z.string().max(8000).default(""), steps: z.array(title(1000)).max(60).default([]),
   sourceType: z.enum(["original", "community-reference"]).optional(),
+  sourceUrl: z.httpUrl().max(2048).optional(),
   region: z.string().max(100).optional(), costNote: z.string().max(1000).optional(),
   relatedQuestionIds: z.array(title(160)).default([]),
+});
+const localizedLabProperties = labProperties.pick({
+  title: true, objective: true, domain: true, duration: true, scenario: true, steps: true, costNote: true,
 });
 const questionReferences = z.array(z.object({ id: title(160) }));
 
@@ -59,6 +64,11 @@ async function entries(directory) {
 }
 
 async function note(filename, properties) {
+  const stat = await lstat(filename).catch((error) => {
+    if (error.code === "ENOENT") fail(filename, "Required note not found.");
+    throw error;
+  });
+  if (!stat.isFile()) fail(filename, "Expected a regular Markdown file.");
   const text = await readFile(filename, "utf8").catch((error) => {
     if (error.code === "ENOENT") fail(filename, "Required note not found.");
     throw error;
@@ -106,9 +116,7 @@ function idFor(filename, value) {
 
 async function readCertification(certificationId) {
   const directory = path.join(vault, certificationId);
-  const labs = [];
   const modules = [];
-  const labPaths = {};
   const lessonPaths = {};
   const ids = new Set();
   const addId = (filename, value) => {
@@ -118,8 +126,22 @@ async function readCertification(certificationId) {
     return id;
   };
 
+  const programIds = new Set();
+  const discovered = certificationId === saaCertificationId ? await readLabProgram(directory, {
+    entries, note, fail, files, documentPath, walk,
+    addId(filename, value) {
+      const id = idFor(filename, value);
+      if (programIds.has(id)) fail(filename, `Duplicate lab ID ${id}.`);
+      programIds.add(id);
+      return id;
+    },
+  }) : undefined;
+  const { labs = [], labPaths = {}, handsOn } = discovered ?? {};
+
   const labDirectory = path.join(directory, "labs");
-  for (const entry of markdownFiles(await entries(labDirectory))) {
+  const englishLabDirectory = path.join(labDirectory, "_en");
+  const englishLabs = new Set(discovered ? [] : markdownFiles(await entries(englishLabDirectory)).map(({ name }) => name));
+  for (const entry of discovered ? [] : markdownFiles(await entries(labDirectory))) {
     const filename = path.join(labDirectory, entry.name);
     const id = addId(filename, path.parse(entry.name).name);
     const { data, markdown } = await note(filename, labProperties);
@@ -129,8 +151,12 @@ async function readCertification(certificationId) {
     const scenario = data.scenario ? `## Tình huống\n\n${data.scenario}` : "";
     const steps = data.steps.length ? `## Các bước\n\n${data.steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}` : "";
     files.set(labPaths[id], { markdown: [scenario, steps, markdown].filter(Boolean).join("\n\n") });
-    labs.push({ id, ...data, ...(markdown.trim() ? { markdown } : {}) });
+    const translation = englishLabs.delete(entry.name) ? await note(path.join(englishLabDirectory, entry.name), localizedLabProperties) : undefined;
+    if (translation && translation.markdown.length > 50_000) fail(filename, "Translated Markdown may contain at most 50,000 characters.");
+    labs.push({ id, ...data, ...(markdown.trim() ? { markdown } : {}),
+      ...(translation ? { english: { ...translation.data, markdown: translation.markdown } } : {}) });
   }
+  if (englishLabs.size) fail(englishLabDirectory, `Missing original lab for ${[...englishLabs].join(", ")}.`);
 
   async function readLessons(lessonDirectory, items, topicId) {
     const lessons = [];
@@ -144,7 +170,6 @@ async function readCertification(certificationId) {
         if (!Object.hasOwn(labPaths, labId)) fail(filename, `Lab ${labId} does not exist in ${certificationId}/labs.`);
       }
       lessonPaths[id] = documentPath(filename);
-      files.set(lessonPaths[id], { markdown });
       lessons.push({ id, ...data, ...(topicId ? { topicId } : {}) });
     }
     return ordered(lessons);
@@ -153,7 +178,7 @@ async function readCertification(certificationId) {
   const theory = path.join(directory, "theory");
   const groups = await entries(theory);
   for (const entry of markdownFiles(groups)) fail(path.join(theory, entry.name), "Place lessons in a module folder with a _module.md file.");
-  for (const entry of groups.filter((item) => item.isDirectory() && !item.name.startsWith("."))) {
+  for (const entry of groups.filter((item) => item.isDirectory() && !/^[_.]/.test(item.name))) {
     const moduleDirectory = path.join(theory, entry.name);
     const id = addId(moduleDirectory, entry.name);
     const { data } = await note(path.join(moduleDirectory, "_module.md"), moduleProperties);
@@ -196,7 +221,7 @@ async function readCertification(certificationId) {
   await walk(path.join(directory, "assets"), (filename) => {
     if (assetExtension.test(filename)) files.set(documentPath(filename), { filename });
   });
-  return { labs: ordered(labs), modules: ordered(modules), lessonPaths, labPaths };
+  return { labs: ordered(labs), modules: ordered(modules), lessonPaths, labPaths, handsOn };
 }
 
 try {

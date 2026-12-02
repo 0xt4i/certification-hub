@@ -46,6 +46,7 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
   const hasPractice = relatedLabs.length > 0 || connections.questionsByLesson.has(lesson.id);
   const topic = module.topics?.find((item) => item.id === lesson.topicId);
   const isComplete = completed.has(lesson.id);
+  const objectives = lesson.objective.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
   function openLesson(item: TheoryLesson) {
     onNavigate({ section: "theory", itemId: item.id });
@@ -88,7 +89,12 @@ export function LessonReader({ certification, lesson, lessonContentUrl, lessonMa
 
           <section id="lesson-objective" className="lesson-objective" tabIndex={-1}>
             <span className="hub-tile"><Icon name="knowledge" size={18}/></span>
-            <div><h2>Mục tiêu học tập</h2><p>{lesson.objective || "Bài học này chưa có mục tiêu."}</p></div>
+            <div className="min-w-0 flex-1">
+              <h2>Mục tiêu học tập</h2>
+              {objectives.length > 1
+                ? <ol className="lesson-objectives">{objectives.map((line, index) => <li key={index}>{line}</li>)}</ol>
+                : <p>{lesson.objective || "Bài học này chưa có mục tiêu."}</p>}
+            </div>
           </section>
 
           <LessonContentEditor lesson={lesson} labs={labs} url={lessonContentUrl} markdownOverride={lessonMarkdown} onOutlineChange={setHeadings} onNavigate={onNavigate} onSave={onSaveLesson} onReset={onResetLesson}/>

@@ -19,7 +19,7 @@ Worker tạo hóa đơn tốn thời gian khác nhau. Chọn visibility timeout 
 
 Nếu timeout ngắn hơn thời gian xử lý, consumer khác có thể nhận cùng message trước khi lần đầu hoàn tất.
 
-Thử tình huống này trong [lab hàng đợi đơn hàng](../../../labs/decoupled-orders.md).
+Thử tình huống này trong [lab hàng đợi đơn hàng](../../../modules/02-resilient/labs/decoupled-orders/README.md).
 
 ## Đọc thêm
 

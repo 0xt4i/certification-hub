@@ -3,6 +3,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/hub-ui";
 import type { LearningMaterial } from "../certifications/domain";
+import { getMaterialMimeType } from "./validation";
+import { useUiText } from "../learning/website-language-context";
 
 const previewBytes = 1024 * 1024;
 
@@ -17,6 +19,7 @@ function openFile(file: Blob, filename?: string) {
 }
 
 function TextPreview({ file, markdown }: { file: Blob; markdown: boolean }) {
+  const t = useUiText();
   const [text, setText] = useState<string | null>();
   useEffect(() => {
     let active = true;
@@ -26,10 +29,10 @@ function TextPreview({ file, markdown }: { file: Blob; markdown: boolean }) {
     return () => { active = false; };
   }, [file]);
 
-  if (text === undefined) return <p role="status">Đang mở tài liệu…</p>;
-  if (text === null) return <p role="alert">Không đọc được tệp. Bạn có thể tải tệp về để mở.</p>;
+  if (text === undefined) return <p role="status">{t("Đang mở tài liệu…")}</p>;
+  if (text === null) return <p role="alert">{t("Không đọc được tệp. Bạn có thể tải tệp về để mở.")}</p>;
   return <>
-    {file.size > previewBytes && <p className="mb-4 text-sm text-muted">Đang xem 1 MB đầu tiên. Tải tệp để đọc toàn bộ.</p>}
+    {file.size > previewBytes && <p className="mb-4 text-sm text-muted">{t("Đang xem 1 MB đầu tiên. Tải tệp để đọc toàn bộ.")}</p>}
     {markdown ? (
       <div className="lesson-markdown">
         <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]}
@@ -40,33 +43,36 @@ function TextPreview({ file, markdown }: { file: Blob; markdown: boolean }) {
 }
 
 export function MaterialAccess({ material }: { material: LearningMaterial }) {
+  const t = useUiText();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [showText, setShowText] = useState(false);
   if (material.source === "link" && material.url) return (
     <a href={material.url} target="_blank" rel="noreferrer" className="hub-button hub-button--quiet"
-      aria-label={`Mở ${material.title} trong thẻ mới`}>Mở</a>
+      aria-label={t("Mở {0} trong thẻ mới", material.title)}>{t("Mở")}</a>
   );
   const file = material.file;
-  if (!file) return <span className="text-xs text-muted">Thiếu dữ liệu tệp</span>;
+  if (!file) return <span className="text-xs text-muted">{t("Thiếu dữ liệu tệp")}</span>;
   const fileName = material.fileName ?? material.title;
   const pdf = material.mimeType === "application/pdf" || /\.pdf$/i.test(fileName);
   const markdown = material.mimeType === "text/markdown" || /\.md$|\.markdown$/i.test(fileName);
+  const mimeType = getMaterialMimeType({ name: fileName, type: material.mimeType ?? "" });
+  const browserPreviewType = pdf ? "application/pdf" : /^image\/(png|jpeg|webp)$/.test(mimeType) ? mimeType : undefined;
   return <>
     <Button variant="quiet" onClick={() => {
-      if (pdf) openFile(new Blob([file], { type: "application/pdf" }));
+      if (browserPreviewType) openFile(new Blob([file], { type: browserPreviewType }));
       else {
         dialog.current?.showModal();
         setShowText(true);
       }
-    }} aria-label={`Xem ${material.title}`}>Xem</Button>
-    <Button variant="quiet" onClick={() => openFile(file, fileName)} aria-label={`Tải ${material.title}`}>Tải</Button>
-    {!pdf && <dialog className="hub-material-preview" ref={dialog} aria-labelledby={titleId} onClose={() => setShowText(false)}
+    }} aria-label={t("Xem {0}", material.title)}>{t("Xem")}</Button>
+    <Button variant="quiet" onClick={() => openFile(file, fileName)} aria-label={t("Tải {0}", material.title)}>{t("Tải")}</Button>
+    {!browserPreviewType && <dialog className="hub-material-preview" ref={dialog} aria-labelledby={titleId} onClose={() => setShowText(false)}
       onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className="hub-material-preview-frame">
         <header>
           <h2 id={titleId}>{material.title}</h2>
-          <Button variant="quiet" icon="close" aria-label="Đóng tài liệu" onClick={() => dialog.current?.close()}/>
+          <Button variant="quiet" icon="close" aria-label={t("Đóng tài liệu")} onClick={() => dialog.current?.close()}/>
         </header>
         <div className="hub-material-preview-body">{showText && <TextPreview file={file} markdown={markdown}/>}</div>
       </div>

@@ -1,7 +1,20 @@
 import { z } from "zod";
 
 export const maximumMaterialSizeBytes = 20 * 1024 * 1024;
-const allowedExtensions = [".pdf", ".md", ".markdown", ".txt"];
+const mimeByExtension: ReadonlyMap<string, string> = new Map([
+  [".pdf", "application/pdf"],
+  [".md", "text/markdown"],
+  [".markdown", "text/markdown"],
+  [".txt", "text/plain"],
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".webp", "image/webp"],
+]);
+
+function mimeFromFileName(name: string) {
+  return mimeByExtension.get(name.slice(name.lastIndexOf(".")).toLowerCase());
+}
 
 export const materialTitleSchema = z.string().trim().min(1, "Nhập tên tài liệu.").max(160);
 
@@ -16,20 +29,14 @@ export const materialFileSchema = z.object({
   size: z.number().int().positive().max(maximumMaterialSizeBytes, "Mỗi tài liệu phải nhỏ hơn 20 MB."),
 }).refine(
   (file) => {
-    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!allowedExtensions.includes(extension)) return false;
+    const expected = mimeFromFileName(file.name);
+    if (!expected) return false;
     if (!file.type || file.type === "application/octet-stream") return true;
-    if (extension === ".pdf") return file.type === "application/pdf";
-    if (extension === ".md" || extension === ".markdown") return ["text/markdown", "text/plain"].includes(file.type);
-    return file.type === "text/plain";
+    return file.type === expected || (expected === "text/markdown" && file.type === "text/plain");
   },
-  "Chỉ hỗ trợ PDF, Markdown và TXT với định dạng tệp hợp lệ.",
+  "Chọn tệp PDF, Markdown, TXT, PNG, JPEG hoặc WebP có định dạng hợp lệ.",
 );
 
 export function getMaterialMimeType(file: Pick<File, "name" | "type">): string {
-  if (file.type) return file.type;
-  const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-  if (extension === ".pdf") return "application/pdf";
-  if (extension === ".md" || extension === ".markdown") return "text/markdown";
-  return "text/plain";
+  return file.type && file.type !== "application/octet-stream" ? file.type : mimeFromFileName(file.name) ?? "text/plain";
 }

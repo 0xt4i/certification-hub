@@ -1,7 +1,7 @@
 ---
-title: Lab 001 — Kinesis Data Streams, IAM và quan sát dữ liệu
+title: Lab 001 về Kinesis Data Streams, IAM và quan sát dữ liệu
 trackId: analytics-streaming
-trackName: Analytics & Streaming
+trackName: Phân tích và truyền dữ liệu
 moduleCode: 01-kinesis
 moduleName: Amazon Kinesis Data Streams
 sourceType: community-reference

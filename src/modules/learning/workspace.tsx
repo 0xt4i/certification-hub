@@ -9,17 +9,20 @@ import { customCertificationInputSchema } from "../certifications/workspace-sche
 import type { NewMaterialInput } from "../materials/material-form";
 import { learningBackupSchema } from "../storage/backup-schema";
 import { certificationRepository } from "../storage/indexeddb-repository";
-import { getLearningContent, getLearningDocumentUrl, localTheoryModules, mergeTheoryModules } from "./content-registry";
-import { applyLabEdits, applyLessonEdits, contentEditKey, contentEditPrefix, readContentEdits } from "./content-customizations";
+import { getLearningContent } from "./content-registry";
+import { applyLabEdits, contentEditKey, contentEditPrefix, readContentEdits } from "./content-customizations";
 import type { ContentEdit } from "./content-customizations";
 import { Dashboard } from "./dashboard";
 import type { LearningProgress } from "./dashboard";
-import type { TheoryModule } from "./domain";
-import { getLessonNote } from "./domain";
+import { labIsComplete, labProgressKey, labProgressPrefix, readLabProgress } from "./lab-progress";
+import type { LabProgress, LabProgressRecord } from "./lab-progress";
+import { applicationRoot, labDashboardId, labJournalEntry, labJournalId, labModuleId, labTargetForUrl, labUrl, publishedLabId } from "./lab-routes";
 import { buildLearningConnections } from "./learning-connections";
 import { loadBuiltInQuestionBank } from "./question-bank";
-import { defaultQuestionLanguage, questionLanguageSchema, questionLanguageSetting } from "./question-language";
-import { QuestionLanguageContext, QuestionLanguageSelect } from "./question-language-select";
+import { questionLanguageSetting } from "./question-language";
+import { WebsiteLanguageContext, WebsiteLanguageSelect } from "./website-language-context";
+import { readWebsiteLanguage, translateUi, websiteLanguageSetting } from "./website-language";
+import type { WebsiteLanguage } from "./website-language";
 import { createExamSession, restoreExamQuestions } from "./quiz-session";
 import { isQuestionAnswered, scoreQuestions } from "./saa-data";
 import type { PracticeQuestion, QuizAnswers } from "./saa-data";
@@ -27,36 +30,42 @@ import { combineSaaBanks, createSaaExamPool } from "./saa-question-bank";
 import { readSavedSaaBank, saaBankSetting } from "./saa-question-import";
 import { parseStudyPlan, studyPlanKey } from "./study-plan";
 import type { StudyTask } from "./study-plan";
-import { destinations, readWorkspaceHistory, workspaceHistoryState } from "./workspace-navigation";
+import { activeWorkspaceTarget, destinations, readWorkspaceHistory, workspaceHistoryState } from "./workspace-navigation";
 import type { NavigationTarget, SearchEntry, WorkspaceHistoryEntry } from "./workspace-navigation";
 import { buildContentSearchEntries, readCertificationSearchEntries } from "./workspace-search";
 import { WorkspaceShell } from "./workspace-shell";
 import { Button, Icon, ViewHeading } from "@/components/hub-ui";
 
 const MaterialLibrary = lazy(() => import("../materials/material-library").then(({ MaterialLibrary }) => ({ default: MaterialLibrary })));
-const TheorySection = lazy(() => import("./theory-section").then(({ TheorySection }) => ({ default: TheorySection })));
-const LessonReader = lazy(() => import("./lesson-reader").then(({ LessonReader }) => ({ default: LessonReader })));
 const ExamView = lazy(() => import("./assessment-views").then(({ ExamView }) => ({ default: ExamView })));
 const LabsView = lazy(() => import("./assessment-views").then(({ LabsView }) => ({ default: LabsView })));
+const LabProgramView = lazy(() => import("./lab-program").then(({ LabProgramView }) => ({ default: LabProgramView })));
+const LabJournalView = lazy(() => import("./lab-journal").then(({ LabJournalView }) => ({ default: LabJournalView })));
 const PracticeView = lazy(() => import("./assessment-views").then(({ PracticeView }) => ({ default: PracticeView })));
 const AnalyticsView = lazy(() => import("./workspace-views").then(({ AnalyticsView }) => ({ default: AnalyticsView })));
 const CertificationsView = lazy(() => import("./workspace-views").then(({ CertificationsView }) => ({ default: CertificationsView })));
 const FlashcardsView = lazy(() => import("./workspace-views").then(({ FlashcardsView }) => ({ default: FlashcardsView })));
-const KnowledgeView = lazy(() => import("./workspace-views").then(({ KnowledgeView }) => ({ default: KnowledgeView })));
 const PlannerView = lazy(() => import("./workspace-views").then(({ PlannerView }) => ({ default: PlannerView })));
 const SettingsView = lazy(() => import("./workspace-views").then(({ SettingsView }) => ({ default: SettingsView })));
 
-export function CertificationHub() {
-  const [target, setTarget] = useState<NavigationTarget>({ section: "overview" });
+const overview: NavigationTarget = { section: "overview" };
+
+export function CertificationHub({ initialTarget = overview }: { initialTarget?: NavigationTarget }) {
+  const [target, setTarget] = useState<NavigationTarget>(initialTarget);
   const { section, itemId, practiceScope, openQuestionReader, returnToQuestion } = target;
+  const journalEntry = labJournalEntry(itemId);
+  const showLabJournal = itemId === labJournalId || Boolean(journalEntry ||
+    (itemId && itemId !== labDashboardId && !labModuleId(itemId) && !publishedLabId(itemId) && !itemId.startsWith("hands-on-")));
   const [certifications, setCertifications] = useState<Certification[]>([]);
   const [activeCertificationId, setActiveCertificationId] = useState("");
   const activeId = useRef("");
   const [workspaceStatus, setWorkspaceStatus] = useState<"loading" | "ready" | "error">("loading");
   const [refreshKey, setRefreshKey] = useState(0);
   const [theme, setTheme] = useState<"light" | "dark">();
-  const [questionLanguage, setQuestionLanguage] = useState(defaultQuestionLanguage);
+  const [language, setLanguage] = useState<WebsiteLanguage>("vi");
+  const t = (message: string, ...values: (string | number)[]) => translateUi(language, message, ...values);
   const [completedLabIds, setCompletedLabIds] = useState<string[]>([]);
+  const [labProgress, setLabProgress] = useState<LabProgress>({});
   const [practiceAnswers, setPracticeAnswers] = useState<QuizAnswers>({});
   const [builtInQuestions, setBuiltInQuestions] = useState<PracticeQuestion[]>([]);
   const [questionBankError, setQuestionBankError] = useState(false);
@@ -65,11 +74,8 @@ export function CertificationHub() {
   const [questionAnnotations, setQuestionAnnotations] = useState<Record<string, QuestionAnnotation>>({});
   const [questionModuleFilter, setQuestionModuleFilter] = useState("all");
   const [lastExamScore, setLastExamScore] = useState<number | null>(null);
-  const [modules, setModules] = useState<TheoryModule[]>([]);
   const [contentEdits, setContentEdits] = useState<ContentEdit[]>([]);
-  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>([]);
   const initialProgress = useRef<CertificationWorkspaceState | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const [materials, setMaterials] = useState<LearningMaterial[]>([]);
   const [examHistory, setExamHistory] = useState<ExamResult[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
@@ -92,34 +98,28 @@ export function CertificationHub() {
   const requestedFocus = useRef<NavigationTarget | null>(null);
   const historyEntry = useRef<WorkspaceHistoryEntry | null>(null);
   const activeCertification = certifications.find(({ id }) => id === activeCertificationId);
-  const { assessment } = getLearningContent(activeCertificationId);
+  const { assessment, handsOn } = useMemo(() => getLearningContent(activeCertificationId, language), [activeCertificationId, language]);
   const isSaa = activeCertificationId === saaCertificationId;
-  const { questions, examPool, labs, learningModules, connections, restorableLabIds } = useMemo(() => {
+  const { questions, examPool, labs, connections, restorableLabIds } = useMemo(() => {
     const content = getLearningContent(activeCertificationId);
     const questions = isSaa ? combineSaaBanks(builtInQuestions, importedSaaQuestions) : builtInQuestions;
-    const labs = applyLabEdits(content.labs, contentEdits);
-    const learningModules = applyLessonEdits(modules, contentEdits);
+    const labs = applyLabEdits(content.labs, contentEdits, language);
     const restorableLabIds = new Set(contentEdits.filter((edit) =>
       edit.kind === "lab" && content.labs.some((lab) => lab.id === edit.id)).map(({ id }) => id));
     return {
       questions,
       examPool: isSaa ? createSaaExamPool(questions) : questions,
       labs,
-      learningModules,
       restorableLabIds,
-      connections: buildLearningConnections(learningModules, labs, questions, isSaa),
+      connections: buildLearningConnections([], labs, questions, isSaa),
     };
-  }, [activeCertificationId, builtInQuestions, contentEdits, importedSaaQuestions, isSaa, modules]);
+  }, [activeCertificationId, builtInQuestions, contentEdits, importedSaaQuestions, isSaa, language]);
+  const readerLabId = section === "labs" && handsOn ? publishedLabId(itemId) : undefined;
+  const readerLab = readerLabId ? labs.find(({ id }) => id === readerLabId) : undefined;
+  const readerModule = handsOn?.modules.find(({ id }) => id === readerLab?.publication?.moduleId);
   const studyModes = assessment?.studyModes === true;
-  const translationLanguages = useMemo(() => [...new Set(questions.flatMap(({ translations }) =>
-    Object.keys(translations ?? {})))].sort(), [questions]);
   const examQuestionCount = Math.min(assessment?.examSize ?? 0, examPool.length);
   const examDurationSeconds = assessment?.durationSeconds ?? null;
-  const readingModule = section === "theory" && workspaceStatus === "ready"
-    ? learningModules.find((module) => module.lessons.some((lesson) => lesson.id === itemId))
-    : undefined;
-  const readingLesson = readingModule?.lessons.find((lesson) => lesson.id === itemId);
-  const readingLessonEdit = readingLesson && contentEdits.find((edit) => edit.kind === "lesson" && edit.id === readingLesson.id);
 
   const reportStorageError = useCallback((message: string, error: unknown) => {
     console.error(message, error);
@@ -134,27 +134,34 @@ export function CertificationHub() {
     async function initializeWorkspace() {
       try {
         await certificationRepository.initialize();
-        const [savedCertifications, selectedId, savedTheme, savedQuestionLanguage] = await Promise.all([
+        const [savedCertifications, selectedId, savedTheme, savedLanguage, legacyLanguage] = await Promise.all([
           certificationRepository.listCertifications(),
           certificationRepository.getSetting("activeCertificationId"),
           certificationRepository.getSetting("theme"),
+          certificationRepository.getSetting(websiteLanguageSetting),
           certificationRepository.getSetting(questionLanguageSetting),
         ]);
         if (cancelled) return;
         const available = savedCertifications.length ? savedCertifications : builtInCertifications;
-        const selected = available.find((item) => item.id === selectedId)
+        const url = new URL(window.location.href);
+        const initial = labTargetForUrl(url) ?? initialTarget;
+        const opening = url.hash.length > 1 ? { ...initial, fragment: url.hash.slice(1, 301) } : initial;
+        const selected = available.find((item) => item.id === (opening.certificationId ?? selectedId))
           ?? available.find((item) => item.id === builtInCertifications[0].id)
           ?? available[0];
         setCertifications(available);
         activeId.current = selected.id;
         const position = readWorkspaceHistory(window.history.state)?.position ?? 0;
-        const state = workspaceHistoryState({ section: "overview" }, selected.id, position);
+        const state = workspaceHistoryState(opening, selected.id, position);
         window.history.replaceState(state, "");
         historyEntry.current = state.certificationHub;
+        if (opening.section !== "overview") {
+          setTarget(state.certificationHub.target);
+          if (opening.fragment) requestedFocus.current = state.certificationHub.target;
+        }
         setActiveCertificationId(selected.id);
         if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
-        const savedLanguage = questionLanguageSchema.safeParse(savedQuestionLanguage);
-        if (savedLanguage.success) setQuestionLanguage(savedLanguage.data);
+        setLanguage(readWebsiteLanguage(savedLanguage, legacyLanguage));
       } catch (error) {
         if (cancelled) return;
         console.error("Could not open the learning database.", error);
@@ -164,16 +171,17 @@ export function CertificationHub() {
     }
     void initializeWorkspace();
     return () => { cancelled = true; };
-  }, []);
+  }, [initialTarget]);
+
+  useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   useEffect(() => {
     if (!activeCertificationId) return;
     let cancelled = false;
     async function loadCertificationWorkspace() {
       try {
-        const [saved, savedNotes, savedMaterials, savedHistory, savedFlashcards, savedPlan, savedBank, builtInBank, savedContent] = await Promise.all([
+        const [saved, savedMaterials, savedHistory, savedFlashcards, savedPlan, savedBank, builtInBank, savedContent, savedLabProgress] = await Promise.all([
           certificationRepository.getWorkspaceState(activeCertificationId),
-          certificationRepository.listNotes(activeCertificationId),
           certificationRepository.listMaterials(activeCertificationId),
           certificationRepository.listExamResults(activeCertificationId),
           certificationRepository.listFlashcards(activeCertificationId),
@@ -184,6 +192,7 @@ export function CertificationHub() {
             return null;
           }),
           certificationRepository.listSettings(contentEditPrefix(activeCertificationId)),
+          activeCertificationId === saaCertificationId ? certificationRepository.listSettings(labProgressPrefix(activeCertificationId)) : [],
         ]);
         if (cancelled || activeId.current !== activeCertificationId) return;
         setBuiltInQuestions(builtInBank ?? []);
@@ -196,36 +205,36 @@ export function CertificationHub() {
           bookmarkedQuestionIds: saved?.bookmarkedQuestionIds ?? [],
           questionAnnotations: saved?.questionAnnotations ?? {},
           lastExamScore: saved?.lastExamScore ?? null,
-          modules: mergeTheoryModules(getLearningContent(activeCertificationId).modules, saved?.modules ?? []),
+          modules: saved?.modules ?? [],
           updatedAt: saved?.updatedAt ?? "",
         };
         if (activeCertificationId === claudeDeveloperCertificationId && builtInBank) {
           const available = new Set(builtInBank.map(({ id }) => id));
           if (ccdvDefaultBookmarks.every((id) => available.has(id))) {
             loaded.bookmarkedQuestionIds = await certificationRepository.seedQuestionBookmarks(
-              { ...loaded, modules: saved?.modules ?? [] }, ccdvBookmarkBatch, ccdvDefaultBookmarks,
+              loaded, ccdvBookmarkBatch, ccdvDefaultBookmarks,
             );
           }
         }
         if (cancelled || activeId.current !== activeCertificationId) return;
         initialProgress.current = loaded;
         setCompletedLabIds(loaded.completedLabIds);
-        setCompletedLessonIds(loaded.completedLessonIds);
         setPracticeAnswers(loaded.practiceAnswers);
         setBookmarkedQuestionIds(loaded.bookmarkedQuestionIds);
         setQuestionAnnotations(loaded.questionAnnotations);
         setLastExamScore(loaded.lastExamScore);
-        setModules(loaded.modules);
         const customizations = readContentEdits(activeCertificationId, savedContent);
         setContentEdits(customizations.edits);
         if (customizations.invalid) setStorageError("Một số bản chỉnh nội dung trên thiết bị không đọc được.");
+        const labRecords = readLabProgress(activeCertificationId, savedLabProgress);
+        setLabProgress(labRecords.progress);
+        if (labRecords.invalid) setStorageError("Một số bản ghi tiến độ lab không đọc được.");
         try {
           setImportedSaaQuestions(readSavedSaaBank(savedBank));
         } catch (error) {
           setImportedSaaQuestions([]);
           reportStorageError("Không thể đọc các câu hỏi SAA-C03 đã lưu trên thiết bị.", error);
         }
-        setNotes(Object.fromEntries(savedNotes.map((note) => [note.lessonId, note.content])));
         setMaterials(savedMaterials);
         setExamHistory(savedHistory.sort((left, right) => right.completedAt.localeCompare(left.completedAt)));
         setFlashcards(savedFlashcards.sort((left, right) => right.createdAt.localeCompare(left.createdAt)));
@@ -251,16 +260,15 @@ export function CertificationHub() {
   useEffect(() => {
     const initial = initialProgress.current;
     if (workspaceStatus !== "ready" || !initial || initial.certificationId !== activeCertificationId) return;
-    if (initial.completedLabIds === completedLabIds && initial.completedLessonIds === completedLessonIds &&
+    if (initial.completedLabIds === completedLabIds &&
       initial.practiceAnswers === practiceAnswers && initial.bookmarkedQuestionIds === bookmarkedQuestionIds &&
-      initial.questionAnnotations === questionAnnotations && initial.lastExamScore === lastExamScore && initial.modules === modules) return;
-    const snapshot = { certificationId: activeCertificationId, completedLabIds, completedLessonIds, practiceAnswers, bookmarkedQuestionIds, questionAnnotations, lastExamScore,
-      modules: localTheoryModules(getLearningContent(activeCertificationId).modules, modules), updatedAt: new Date().toISOString() };
+      initial.questionAnnotations === questionAnnotations && initial.lastExamScore === lastExamScore) return;
+    const snapshot = { ...initial, completedLabIds, practiceAnswers, bookmarkedQuestionIds, questionAnnotations, lastExamScore, updatedAt: new Date().toISOString() };
     initialProgress.current = snapshot;
     void certificationRepository.saveWorkspaceState(snapshot).catch((error: unknown) => {
       reportStorageError("Không thể lưu tiến độ học tập. Kiểm tra bộ nhớ của trình duyệt.", error);
     });
-  }, [activeCertificationId, bookmarkedQuestionIds, completedLabIds, completedLessonIds, lastExamScore, modules, practiceAnswers, questionAnnotations, reportStorageError, workspaceStatus]);
+  }, [activeCertificationId, bookmarkedQuestionIds, completedLabIds, lastExamScore, practiceAnswers, questionAnnotations, reportStorageError, workspaceStatus]);
 
   const submitExam = useCallback(() => {
     if (submitted.current || !examStartedAt || examQuestions.length === 0) return;
@@ -356,9 +364,20 @@ export function CertificationHub() {
     }
   }
 
+  async function saveLabProgress(record: LabProgressRecord) {
+    const key = labProgressKey(record);
+    try {
+      await certificationRepository.saveSetting(labProgressPrefix(activeCertificationId) + key, JSON.stringify(record));
+      if (activeId.current === activeCertificationId) setLabProgress((current) => ({ ...current, [key]: record }));
+    } catch (error) {
+      if (activeId.current === activeCertificationId) reportStorageError("Không lưu được tiến độ. Hãy thử lại.", error);
+      throw error;
+    }
+  }
+
   function applyNavigation(next: NavigationTarget) {
     if (next.certificationId && next.certificationId !== activeId.current) {
-      if (examStartedAt && !examSubmitted && !window.confirm("Đổi chứng chỉ sẽ kết thúc bài thi mô phỏng đang làm. Tiếp tục?")) return false;
+      if (examStartedAt && !examSubmitted && !window.confirm(t("Đổi chứng chỉ sẽ kết thúc bài thi mô phỏng đang làm. Tiếp tục?"))) return false;
       const nextId = next.certificationId;
       activeId.current = nextId;
       setActiveCertificationId(nextId);
@@ -379,15 +398,16 @@ export function CertificationHub() {
   function navigate(next: NavigationTarget) {
     const current = historyEntry.current;
     if (!current) {
-      applyNavigation(next);
+      applyNavigation(activeWorkspaceTarget(next));
       return;
     }
     const state = workspaceHistoryState(next, next.certificationId ?? activeId.current, current.position + 1);
     const entry = state.certificationHub;
     if (!applyNavigation(entry.target)) return;
-    const { hash, pathname, search } = window.location;
+    const { hash } = window.location;
     if (!hash && JSON.stringify(entry.target) === JSON.stringify(current.target)) return;
-    window.history.pushState(state, "", hash ? pathname + search : undefined);
+    const pathname = labUrl(entry.target) ?? applicationRoot;
+    window.history.pushState(state, "", pathname + (entry.target.fragment ? `#${encodeURIComponent(entry.target.fragment)}` : ""));
     historyEntry.current = entry;
   }
 
@@ -415,7 +435,7 @@ export function CertificationHub() {
       event.preventDefault();
       // Use pushState so the new fragment inherits the App Router's history state.
       if (hash !== window.location.hash) {
-        const state = workspaceHistoryState(current.target, current.target.certificationId, current.position + 1);
+        const state = workspaceHistoryState({ ...current.target, fragment: hash.slice(1) }, current.target.certificationId, current.position + 1);
         window.history.pushState(state, "", hash);
         historyEntry.current = state.certificationHub;
       }
@@ -437,23 +457,11 @@ export function CertificationHub() {
     });
   }
 
-  function changeQuestionLanguage(next: string) {
-    setQuestionLanguage(next);
-    void certificationRepository.saveSetting(questionLanguageSetting, next).catch((error: unknown) => {
-      reportStorageError("Không thể lưu tùy chọn ngôn ngữ câu hỏi.", error);
+  function changeLanguage(next: WebsiteLanguage) {
+    setLanguage(next);
+    void certificationRepository.saveSetting(websiteLanguageSetting, next).catch((error: unknown) => {
+      reportStorageError("Không thể lưu tùy chọn ngôn ngữ.", error);
     });
-  }
-
-  function changeNote(lessonId: string, content: string) {
-    if (!activeCertificationId) return;
-    setNotes((current) => ({ ...current, [lessonId]: content }));
-    void certificationRepository.saveNote({
-      id: `${activeCertificationId}:${lessonId}`,
-      certificationId: activeCertificationId,
-      lessonId,
-      content,
-      updatedAt: new Date().toISOString(),
-    }).catch((error: unknown) => reportStorageError("Không thể lưu ghi chú.", error));
   }
 
   function openCertificationForm(item?: Certification) {
@@ -533,7 +541,7 @@ export function CertificationHub() {
   }
 
   async function exportBackup() {
-    if (!window.confirm("Bản sao lưu có thể chứa tài liệu và ghi chú riêng tư. Hãy cất tệp ở nơi an toàn. Tiếp tục xuất?")) return;
+    if (!window.confirm(t("Bản sao lưu có thể chứa tài liệu và ghi chú riêng tư. Hãy cất tệp ở nơi an toàn. Tiếp tục xuất?"))) return;
     setBackupBusy(true);
     setBackupMessage("");
     setStorageError("");
@@ -573,11 +581,13 @@ export function CertificationHub() {
       }
       const result = await certificationRepository.importBackup(parsed.data);
       setCertifications(await certificationRepository.listCertifications());
-      const savedLanguage = questionLanguageSchema.safeParse(await certificationRepository.getSetting(questionLanguageSetting));
-      if (savedLanguage.success) setQuestionLanguage(savedLanguage.data);
+      const [savedLanguage, legacyLanguage] = await Promise.all([
+        certificationRepository.getSetting(websiteLanguageSetting), certificationRepository.getSetting(questionLanguageSetting),
+      ]);
+      setLanguage(readWebsiteLanguage(savedLanguage, legacyLanguage));
       setWorkspaceStatus("loading");
       setRefreshKey((current) => current + 1);
-      setBackupMessage(`Đã nhập ${result.imported} mục. Giữ nguyên ${result.skipped} mục đã tồn tại.`);
+      setBackupMessage(t("Đã nhập {0} mục. Giữ nguyên {1} mục đã tồn tại.", result.imported, result.skipped));
     } catch (error) {
       reportStorageError("Không thể lưu dữ liệu đã nhập. Kiểm tra bộ nhớ của trình duyệt rồi thử lại.", error);
     } finally {
@@ -585,102 +595,92 @@ export function CertificationHub() {
     }
   }
 
-  const allLessons = learningModules.flatMap((module) => module.lessons);
-  const scopedLesson = practiceScope?.kind === "lesson" ? allLessons.find(({ id }) => id === practiceScope.id) : undefined;
   const scopedLab = practiceScope?.kind === "lab" ? labs.find(({ id }) => id === practiceScope.id) : undefined;
+  const completedLabSet = useMemo(() => new Set(completedLabIds), [completedLabIds]);
+  const effectiveCompleted = useMemo(() => labs.filter((lab) => labIsComplete(labProgress, completedLabSet, lab)).map(({ id }) => id),
+    [completedLabSet, labProgress, labs]);
   const completedLabQuestions = useMemo(() => {
-    const byId = new Map(completedLabIds.flatMap((id) => connections.questionsByLab.get(id) ?? [])
+    const byId = new Map(effectiveCompleted.flatMap((id) => connections.questionsByLab.get(id) ?? [])
       .map((question) => [question.id, question]));
     const related = [...byId.values()];
     return isSaa ? createSaaExamPool(related) : related;
-  }, [completedLabIds, connections, isSaa]);
-  const practiceContext = scopedLesson
-    ? { selection: { kind: "lesson", id: scopedLesson.id } as const, title: scopedLesson.title, returnTarget: { section: "theory", itemId: scopedLesson.id } as const }
-    : scopedLab
+  }, [effectiveCompleted, connections, isSaa]);
+  const practiceContext = scopedLab
       ? { selection: { kind: "lab", id: scopedLab.id } as const, title: scopedLab.title, returnTarget: { section: "labs", itemId: scopedLab.id } as const }
       : practiceScope?.kind === "completedLabs"
         ? { selection: practiceScope, title: "Các lab đã hoàn thành", returnTarget: { section: "overview" } as const }
         : undefined;
-  const practiceQuestions = scopedLesson ? connections.questionsByLesson.get(scopedLesson.id) ?? []
-    : scopedLab ? connections.questionsByLab.get(scopedLab.id) ?? []
+  const practiceQuestions = scopedLab ? connections.questionsByLab.get(scopedLab.id) ?? []
       : practiceScope?.kind === "completedLabs" ? completedLabQuestions : questions;
   const progress: LearningProgress = {
-    lessons: { complete: allLessons.filter((lesson) => completedLessonIds.includes(lesson.id)).length, total: allLessons.length },
-    labs: { complete: labs.filter((lab) => completedLabIds.includes(lab.id)).length, total: labs.length },
+    labs: { complete: effectiveCompleted.length, total: labs.length },
     questions: { complete: questions.filter((question) => isQuestionAnswered(question, practiceAnswers[question.id])).length, total: questions.length },
     lastExamScore,
   };
 
   const searchEntries: SearchEntry[] = [
-    ...destinations.map(({ id, label }) => ({ section: id, title: label, detail: "Đi đến trang" })),
+    ...destinations.map(({ id, label }) => ({ section: id, title: t(id === "labs" && handsOn ? "Thực hành AWS" : label), keywords: label, detail: t("Đi đến trang") })),
     ...certifications.map((item): SearchEntry => ({ section: "overview", certificationId: item.id, title: item.name, detail: [item.vendor, item.examCode].filter(Boolean).join(" · ") })),
-    ...(workspaceStatus === "ready" ? buildContentSearchEntries({ modules: learningModules, labs, questions, notes, materials, flashcards, tasks }, questionLanguage) : []),
+    ...(workspaceStatus === "ready" ? buildContentSearchEntries({ labs, handsOn, questions, materials, flashcards, tasks }, language) : []),
   ];
   const loadOtherSearchEntries = useCallback(() =>
-    readCertificationSearchEntries(certifications.filter((item) => item.id !== activeCertificationId), questionLanguage),
-  [activeCertificationId, certifications, questionLanguage]);
-  const questionLanguageControl = <QuestionLanguageSelect value={questionLanguage} languages={translationLanguages} onChange={changeQuestionLanguage}/>;
+    readCertificationSearchEntries(certifications.filter((item) => item.id !== activeCertificationId), language),
+  [activeCertificationId, certifications, language]);
 
   const certificationForm = showCertificationForm && (
     <form key={editingCertification?.id ?? "new"} id="hub-certification-form" className="hub-panel hub-form hub-certification-form" onSubmit={(event) => void saveCertification(event)}>
-      <h2>{editingCertification ? "Sửa chứng chỉ" : "Thêm chứng chỉ"}</h2>
-      <label>Nhà cung cấp<input ref={focusCertificationVendor} name="vendor" maxLength={100} required defaultValue={editingCertification?.vendor} placeholder="Ví dụ: Microsoft, Google Cloud"/></label>
-      <label>Tên chứng chỉ<input name="name" maxLength={160} required defaultValue={editingCertification?.name}/></label>
-      <label>Mã kỳ thi <span>(không bắt buộc)</span><input name="examCode" maxLength={40} defaultValue={editingCertification?.examCode} placeholder="Ví dụ: AZ-900"/></label>
-      <label>Cấp độ <span>(không bắt buộc)</span><input name="level" maxLength={60} defaultValue={editingCertification?.level}/></label>
-      <label className="hub-form-wide">Mô tả <span>(không bắt buộc)</span><input name="description" maxLength={500} defaultValue={editingCertification?.description} placeholder="Mục tiêu hoặc phiên bản kỳ thi"/></label>
-      {certificationFormError && <p role="alert" className="hub-alert hub-form-wide">{certificationFormError}</p>}
-      <div className="hub-actions hub-form-wide"><Button type="submit" variant="primary" disabled={certificationPending}>{certificationPending ? "Đang lưu…" : editingCertification ? "Lưu thay đổi" : "Tạo và mở"}</Button><Button disabled={certificationPending} onClick={() => { setShowCertificationForm(false); setCertificationFormError(""); }}>Hủy</Button></div>
+      <h2>{editingCertification ? t("Sửa chứng chỉ") : t("Thêm chứng chỉ")}</h2>
+      <label>{t("Nhà cung cấp")}<input ref={focusCertificationVendor} name="vendor" maxLength={100} required defaultValue={editingCertification?.vendor} placeholder={t("Ví dụ: Microsoft, Google Cloud")}/></label>
+      <label>{t("Tên chứng chỉ")}<input name="name" maxLength={160} required defaultValue={editingCertification?.name}/></label>
+      <label>{t("Mã kỳ thi")}{" "}<span>{t("(không bắt buộc)")}</span><input name="examCode" maxLength={40} defaultValue={editingCertification?.examCode} placeholder={t("Ví dụ: AZ-900")}/></label>
+      <label>{t("Cấp độ")}{" "}<span>{t("(không bắt buộc)")}</span><input name="level" maxLength={60} defaultValue={editingCertification?.level}/></label>
+      <label className="hub-form-wide">{t("Mô tả")}{" "}<span>{t("(không bắt buộc)")}</span><input name="description" maxLength={500} defaultValue={editingCertification?.description} placeholder={t("Mục tiêu hoặc phiên bản kỳ thi")}/></label>
+      {certificationFormError && <p role="alert" className="hub-alert hub-form-wide">{t(certificationFormError)}</p>}
+      <div className="hub-actions hub-form-wide"><Button type="submit" variant="primary" disabled={certificationPending}>{certificationPending ? t("Đang lưu…") : editingCertification ? t("Lưu thay đổi") : t("Tạo và mở")}</Button><Button disabled={certificationPending} onClick={() => { setShowCertificationForm(false); setCertificationFormError(""); }}>{t("Hủy")}</Button></div>
     </form>
   );
 
-  return <WorkspaceShell certification={activeCertification} certifications={certifications} section={section} reading={Boolean(readingLesson)} theme={theme} searchEntries={searchEntries} loadOtherSearchEntries={loadOtherSearchEntries} onNavigate={navigate} onThemeChange={() => {
+  return <WebsiteLanguageContext value={language}><WorkspaceShell certification={activeCertification} certifications={certifications} section={section}
+    labReader={readerLab ? { title: readerLab.title, module: readerModule } : undefined}
+    languageControl={activeCertificationId && <WebsiteLanguageSelect language={language} onChange={changeLanguage}/>}
+    theme={theme} searchEntries={searchEntries} loadOtherSearchEntries={loadOtherSearchEntries} onNavigate={navigate} onThemeChange={() => {
     const effectiveTheme = theme ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     changeTheme(effectiveTheme === "dark" ? "light" : "dark");
   }}>
-    {storageError && <div role="alert" className="hub-alert hub-alert-dismiss"><p>{storageError}</p>{workspaceStatus !== "error" && <Button variant="quiet" className="hub-icon-button" icon="close" aria-label="Bỏ thông báo" onClick={() => setStorageError("")}/>}</div>}
-    {backupMessage && <p role="status" className="hub-notice">{backupMessage}</p>}
+    {storageError && <div role="alert" className="hub-alert hub-alert-dismiss"><p>{t(storageError)}</p>{workspaceStatus !== "error" && <Button variant="quiet" className="hub-icon-button" icon="close" aria-label={t("Bỏ thông báo")} onClick={() => setStorageError("")}/>}</div>}
+    {backupMessage && <p role="status" className="hub-notice">{t(backupMessage)}</p>}
     {questionBankError && activeCertification && workspaceStatus === "ready" && <div role="alert" className="hub-alert hub-alert-dismiss">
-      <p>Không thể tải ngân hàng câu hỏi {activeCertification.examCode || activeCertification.name}.</p>
-      <Button onClick={() => { setWorkspaceStatus("loading"); setRefreshKey((current) => current + 1); }}>Thử lại</Button>
+      <p>{t("Không thể tải ngân hàng câu hỏi")}{" "}{activeCertification.examCode || activeCertification.name}.</p>
+      <Button onClick={() => { setWorkspaceStatus("loading"); setRefreshKey((current) => current + 1); }}>{t("Thử lại")}</Button>
     </div>}
-    <Suspense fallback={<p role="status" className="hub-loading">Đang mở trang…</p>}>
-    <WorkspaceFocus target={target} requestedFocus={requestedFocus} pending={workspaceStatus === "loading" && section !== "settings"} reading={Boolean(readingLesson)}/>
-    {section === "settings" ? <SettingsView theme={theme} questionLanguageControl={questionLanguageControl} pending={backupBusy} onSetTheme={changeTheme} onExport={() => void exportBackup()} onImport={(file) => void importBackup(file)}/>
-      : workspaceStatus === "loading" ? <div className="hub-loading" role="status"><span className="hub-tile"><Icon name="logo"/></span><h1 id="hub-view-title" tabIndex={-1}>Đang mở không gian học tập</h1><p>Đang đọc dữ liệu lưu trên thiết bị…</p></div>
-      : workspaceStatus === "error" || !activeCertification ? <div className="hub-section-stack"><ViewHeading title="Không thể mở không gian học tập">Kiểm tra quyền lưu trữ của trình duyệt rồi tải lại.</ViewHeading><div><Button onClick={() => window.location.reload()}>Tải lại</Button></div></div>
-      : <QuestionLanguageContext value={questionLanguage}>
-        {section === "overview" && <Dashboard certification={activeCertification} modules={learningModules} completedLessonIds={completedLessonIds} progress={progress} tasks={tasks} examQuestionCount={examQuestionCount} examDurationSeconds={examDurationSeconds} recommendedCount={completedLabQuestions.length} onNavigate={navigate}/>}
+    <Suspense fallback={<p role="status" className="hub-loading">{t("Đang mở trang…")}</p>}>
+    <WorkspaceFocus target={target} requestedFocus={requestedFocus} pending={workspaceStatus === "loading" && section !== "settings"}/>
+    {section === "settings" ? <SettingsView theme={theme} pending={backupBusy} onSetTheme={changeTheme} onExport={() => void exportBackup()} onImport={(file) => void importBackup(file)}/>
+      : workspaceStatus === "loading" ? <div className="hub-loading" role="status"><span className="hub-tile"><Icon name="logo"/></span><h1 id="hub-view-title" tabIndex={-1}>{t("Đang mở không gian học tập")}</h1><p>{t("Đang đọc dữ liệu lưu trên thiết bị…")}</p></div>
+      : workspaceStatus === "error" || !activeCertification ? <div className="hub-section-stack"><ViewHeading title={t("Không thể mở không gian học tập")}>{t("Kiểm tra quyền lưu trữ của trình duyệt rồi tải lại.")}</ViewHeading><div><Button onClick={() => window.location.reload()}>{t("Tải lại")}</Button></div></div>
+      : <>
+        {section === "overview" && <Dashboard certification={activeCertification} labs={labs} completedLabIds={effectiveCompleted} progress={progress} tasks={tasks} examQuestionCount={examQuestionCount} examDurationSeconds={examDurationSeconds} recommendedCount={completedLabQuestions.length} hasHandsOn={Boolean(handsOn)} onNavigate={navigate}/>}
         {section === "certifications" && <CertificationsView certifications={certifications} activeId={activeCertificationId} onOpen={(certificationId) => navigate({ section: "overview", certificationId })} onEdit={openCertificationForm} form={certificationForm} formOpen={showCertificationForm && !editingCertification} onToggleForm={() => showCertificationForm && !editingCertification ? setShowCertificationForm(false) : openCertificationForm()}/>}
-        {section === "theory" && (readingModule && readingLesson ? (
-          <LessonReader key={`${activeCertificationId}:${readingLesson.id}`} certification={activeCertification} lesson={readingLesson} module={readingModule}
-            lessonContentUrl={getLearningDocumentUrl(activeCertificationId, "theory", readingLesson.id)}
-            lessonMarkdown={readingLessonEdit?.kind === "lesson" ? readingLessonEdit.data.markdown : undefined}
-            modules={learningModules} completedLessonIds={completedLessonIds} note={getLessonNote(notes, readingLesson.id)} labs={labs} connections={connections} returnToQuestion={returnToQuestion} onNavigate={navigate}
-            onSaveLesson={(data) => saveContentEdit({ kind: "lesson", id: readingLesson.id, data })}
-            onResetLesson={readingLessonEdit ? () => resetContentEdit("lesson", readingLesson.id) : undefined}
-            onNoteChange={(value) => changeNote(readingLesson.id, value)} onToggleComplete={() => setCompletedLessonIds((current) =>
-              current.includes(readingLesson.id) ? current.filter((id) => id !== readingLesson.id) : [...current, readingLesson.id])}/>
-        ) : <div className="hub-section-stack"><ViewHeading title="Lộ trình học">Xây module, theo dõi bài học và ghi chú kiến thức.</ViewHeading>
-          <TheorySection key={`${activeCertificationId}:${itemId ?? ""}`} selectedId={itemId} certification={activeCertification} modules={learningModules} completedLessonIds={completedLessonIds} notes={notes} labs={labs} connections={connections}
-            onAddModule={(module) => setModules((current) => [...current, module])}
-            onAddLesson={(moduleId, lesson) => setModules((current) => current.map((module) => module.id === moduleId ? { ...module, lessons: [...module.lessons, lesson] } : module))}
-            onCompletedLessonIdsChange={setCompletedLessonIds} onNoteChange={changeNote} onNavigate={navigate}/>
-        </div>)}
-        {section === "knowledge" && <KnowledgeView key={activeCertificationId} modules={learningModules} notes={notes} onNavigate={navigate}/>}
-        {section === "materials" && <div className="hub-section-stack"><ViewHeading title="Thư viện tài liệu">Tập hợp tệp và liên kết để học lại bất cứ lúc nào.</ViewHeading><MaterialLibrary key={activeCertificationId} certification={activeCertification} materials={materials} onAdd={addMaterial} onDelete={deleteMaterial}/></div>}
+        {section === "materials" && <div className="hub-section-stack"><ViewHeading title={t("Thư viện tài liệu")}>{t("Tập hợp tệp và liên kết để học lại bất cứ lúc nào.")}</ViewHeading><MaterialLibrary key={activeCertificationId} certification={activeCertification} materials={materials} onAdd={addMaterial} onDelete={deleteMaterial}/></div>}
         {section === "flashcards" && <FlashcardsView key={`${activeCertificationId}:${itemId ?? ""}`} cards={flashcards} selectedId={itemId} onSave={saveFlashcard} onDelete={deleteFlashcard}/>}
-        {section === "planner" && (planError ? <div className="hub-section-stack"><ViewHeading title="Kế hoạch học">Quản lý buổi học của chứng chỉ đang chọn.</ViewHeading><p role="alert" className="hub-alert">Dữ liệu kế hoạch đã lưu không hợp lệ. Bản ghi gốc vẫn còn trong thiết bị.</p></div> : <PlannerView key={activeCertificationId} tasks={tasks} onSave={savePlan}/>)}
+        {section === "planner" && (planError ? <div className="hub-section-stack"><ViewHeading title={t("Kế hoạch học")}>{t("Quản lý buổi học của chứng chỉ đang chọn.")}</ViewHeading><p role="alert" className="hub-alert">{t("Dữ liệu kế hoạch đã lưu không hợp lệ. Bản ghi gốc vẫn còn trong thiết bị.")}</p></div> : <PlannerView key={activeCertificationId} tasks={tasks} onSave={savePlan}/>)}
         {section === "analytics" && <AnalyticsView progress={progress} history={examHistory}/>}
-        {section === "labs" && <div className="hub-section-stack"><ViewHeading title="Thực hành lab">Áp dụng kiến thức qua các tình huống thực hành.</ViewHeading>
+        {section === "labs" && (handsOn ? showLabJournal ?
+          <LabJournalView labs={labs} itemId={journalEntry ?? itemId} progress={labProgress}
+            materials={materials} edits={contentEdits} onNavigate={navigate} onUpload={addMaterial} onLink={linkLabMaterial}
+            onSave={(id, data) => saveContentEdit({ kind: "lab-journal", id, data })}/>
+          : <LabProgramView program={handsOn} examCode={activeCertification.examCode} labs={labs.filter(({ publication }) => publication)}
+            itemId={itemId} fragment={target.fragment} completed={completedLabSet} progress={labProgress} onRecord={saveLabProgress} onNavigate={navigate}
+            onPractice={(id) => connections.questionsByLab.get(id)?.length ?? 0} returnToQuestion={returnToQuestion}/>
+          : <div className="hub-section-stack"><ViewHeading title={t("Nhật ký lab")}>{t("Lưu nguồn học, các bước triển khai, kết quả và điều bạn rút ra.")}</ViewHeading>
           <LabsView key={activeCertificationId} certificationId={activeCertificationId} labs={labs} connections={connections} materials={materials} completedLabIds={completedLabIds} targetLabId={itemId} returnToQuestion={returnToQuestion} restorableLabIds={restorableLabIds}
             onSaveLab={(id, data) => saveContentEdit({ kind: "lab", id, data })} onResetLab={(id) => resetContentEdit("lab", id)}
+            onSaveJournal={(id, data) => saveContentEdit({ kind: "lab-journal", id, data })}
             onNavigate={navigate} onUpload={addMaterial} onLink={linkLabMaterial} toggleLab={(id) => setCompletedLabIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}/>
-        </div>}
-        {section === "practice" && <div className="hub-section-stack">
-          <ViewHeading title="Câu hỏi luyện tập">Trả lời từng câu và kiểm tra đáp án.</ViewHeading>
-          {questions.length > 0 && questionLanguageControl}
-          <PracticeView key={`${activeCertificationId}:${practiceScope?.kind ?? ""}:${scopedLesson?.id ?? scopedLab?.id ?? itemId ?? ""}`}
+        </div>)}
+        {section === "practice" && <div className="hub-section-stack question-study-workspace">
+          <ViewHeading title={t("Câu hỏi luyện tập")}/>
+          <PracticeView key={`${activeCertificationId}:${practiceScope?.kind ?? ""}:${scopedLab?.id ?? itemId ?? ""}`}
             targetQuestionId={itemId} openQuestionReader={openQuestionReader} labs={labs} questions={practiceQuestions} connections={connections} scope={practiceContext}
             practiceAnswers={practiceAnswers} setPracticeAnswers={setPracticeAnswers} questionModuleFilter={questionModuleFilter} setQuestionModuleFilter={setQuestionModuleFilter}
             questionAnnotations={questionAnnotations} saveQuestionAnnotation={saveQuestionAnnotation} onClearHighlights={clearQuestionHighlights}
@@ -688,31 +688,29 @@ export function CertificationHub() {
               current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) } : undefined} onNavigate={navigate}/>
         </div>}
         {section === "exam" && <div className="hub-section-stack">
-          <ViewHeading title="Thi thử">Làm bài thi mô phỏng và xem lại đáp án sau khi nộp bài.</ViewHeading>
-          {examQuestionCount > 0 && questionLanguageControl}
+          <ViewHeading title={t("Thi thử")}>{t("Làm bài thi mô phỏng và xem lại đáp án sau khi nộp bài.")}</ViewHeading>
           <ExamView key={activeCertificationId} activeCertification={activeCertification} connections={connections} durationSeconds={examStartedAt === null ? examDurationSeconds : examSessionDuration} shuffleOptions={assessment?.shuffleOptions} examQuestionCount={examQuestionCount} examSizes={assessment?.examSizes} examHistory={examHistory} examStartedAt={examStartedAt} examSubmitted={examSubmitted} examQuestions={examQuestions} examAnswers={examAnswers} setExamAnswers={setExamAnswers} markedForReview={markedForReview} setMarkedForReview={setMarkedForReview} startExam={startExam} submitExam={submitExam} resetExam={resetExam} openExamReview={openExamReview} questionAnnotations={questionAnnotations} onNavigate={navigate}/>
         </div>}
-      </QuestionLanguageContext>
+      </>
     }
     </Suspense>
-  </WorkspaceShell>;
+  </WorkspaceShell></WebsiteLanguageContext>;
 }
 
-function WorkspaceFocus({ target, requestedFocus, pending, reading }: {
+function WorkspaceFocus({ target, requestedFocus, pending }: {
   target: NavigationTarget;
   requestedFocus: RefObject<NavigationTarget | null>;
   pending: boolean;
-  reading: boolean;
 }) {
   useEffect(() => {
     if (pending || requestedFocus.current !== target) return;
     const frame = window.requestAnimationFrame(() => {
       const prefix = target.section === "exam" ? "exam" : "hub-item";
-      const item = target.itemId ? document.getElementById(`${prefix}-${target.itemId}`) : null;
+      const item = (target.fragment ? document.getElementById(target.fragment) : null)
+        ?? (target.itemId ? document.getElementById(`${prefix}-${target.itemId}`) : null);
       if (item) {
         item.focus({ preventScroll: true });
-        if (reading) window.scrollTo(0, 0);
-        else item.scrollIntoView({ block: "start" });
+        item.scrollIntoView({ block: "start" });
       } else {
         document.getElementById("hub-view-title")?.focus({ preventScroll: true });
         window.scrollTo(0, 0);
@@ -720,6 +718,6 @@ function WorkspaceFocus({ target, requestedFocus, pending, reading }: {
       requestedFocus.current = null;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pending, reading, requestedFocus, target]);
+  }, [pending, requestedFocus, target]);
   return null;
 }

@@ -13,7 +13,7 @@ export const builtInCertifications: Certification[] = [
     name: "Solutions Architect – Associate",
     examCode: "SAA-C03",
     level: "Associate",
-    description: "Bộ nội dung học tập minh họa hiện có trong Certification Hub.",
+    description: "Thực hành kiến trúc AWS theo module và luyện thi chứng chỉ SAA-C03.",
     isBuiltIn: true,
   },
   {
@@ -22,7 +22,7 @@ export const builtInCertifications: Certification[] = [
     name: "AWS Certified AI Practitioner",
     examCode: "AIF-C01",
     level: "Foundational",
-    description: "Lộ trình lý thuyết tiếng Việt theo năm miền kiến thức AIF-C01, có ví dụ và câu tự kiểm tra.",
+    description: "Ôn câu hỏi theo các miền kiến thức AIF-C01 và làm bài thi mô phỏng.",
     isBuiltIn: true,
   },
   {
@@ -31,7 +31,7 @@ export const builtInCertifications: Certification[] = [
     name: "Claude Certified Developer – Foundations",
     examCode: "CCDV-F",
     level: "Foundations",
-    description: "95 câu luyện tập tiếng Anh từ CCDV-F Practice Quiz. Ôn theo danh sách câu đánh dấu hoặc làm đề mô phỏng 53 câu.",
+    description: "Ôn 95 câu CCDV-F, luyện theo danh sách đã đánh dấu hoặc làm đề mô phỏng 53 câu.",
     isBuiltIn: true,
   },
   {
@@ -40,7 +40,7 @@ export const builtInCertifications: Certification[] = [
     name: "Claude Certified Architect – Foundations",
     examCode: "CCAR-F",
     level: "Foundations",
-    description: "166 câu hỏi theo 8 chủ đề kiến trúc Claude, kèm lời giải tiếng Việt và đề thi mô phỏng.",
+    description: "Ôn 166 câu hỏi theo 8 chủ đề kiến trúc Claude và làm bài thi mô phỏng.",
     isBuiltIn: true,
   },
   {
@@ -49,7 +49,7 @@ export const builtInCertifications: Certification[] = [
     name: "Claude Certified Developer – Professional",
     examCode: "CCDV-P",
     level: "Professional",
-    description: "Ôn câu hỏi tình huống tiếng Anh với lời giải tiếng Việt và chế độ thi mô phỏng.",
+    description: "Ôn câu hỏi tình huống về phát triển ứng dụng với Claude và làm bài thi mô phỏng.",
     isBuiltIn: true,
   },
 ];

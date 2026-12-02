@@ -3,10 +3,9 @@ import { groupLabsByModule, saaLabs, scoreQuestions } from "./saa-data";
 import type { PracticeQuestion } from "./saa-data";
 
 describe("SAA learning links", () => {
-  it("removes the obsolete sample-question links from the labs", () => {
-    for (const lab of saaLabs) {
-      expect(lab.relatedQuestionIds).toEqual([]);
-    }
+  it("publishes the IAM lab with its curated practice questions", () => {
+    const lab = saaLabs.find(({ id }) => id === "iam-users-groups-roles");
+    expect(lab?.relatedQuestionIds).toEqual(["saa-sub-268", "saa-sub-272", "saa-main-10727"]);
   });
 
   it("scores only questions answered correctly", () => {
@@ -22,7 +21,7 @@ describe("SAA learning links", () => {
   it("groups the community Kinesis lab by its track and module", () => {
     const group = groupLabsByModule(saaLabs).find((item) => item.moduleCode === "01-kinesis");
 
-    expect(group?.trackName).toBe("Analytics & Streaming");
+    expect(group?.trackName).toBe("Phân tích và truyền dữ liệu");
     expect(group?.moduleName).toBe("Amazon Kinesis Data Streams");
     expect(group?.labs.map(({ id }) => id)).toEqual(["kinesis-streaming"]);
   });

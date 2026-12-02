@@ -1,0 +1,1888 @@
+{
+  "title": "Enterprise Multi-Account Data Platform on AWS",
+  "scenario": "Doanh nghiệp du lịch cần tập trung dữ liệu booking, khách hàng, thanh toán và vận hành để phân tích mà vẫn cô lập truy cập, xử lý được lỗi và kiểm soát chi phí.",
+  "reference": "https://docs.aws.amazon.com/reference-architecture-diagrams/latest/account-security-data-platform/account-security-data-platform.html",
+  "course": "https://preporato.com/courses/solutions-architect-associate",
+  "modules": [
+    {
+      "id": "secure-architectures",
+      "title": "Design Secure Architectures",
+      "categories": [
+        {
+          "id": "secure-access",
+          "title": "Secure Access to AWS Resources",
+          "topics": [
+            {
+              "id": "secure-iam",
+              "relatedTopicIds": ["secure-least-privilege", "iam-sts"],
+              "title": "IAM Fundamentals",
+              "strategy": "build",
+              "subsystem": "A",
+              "activity": "Tạo danh tính sandbox và kiểm tra quyền cơ bản",
+              "evidence": "User liệt kê được bucket nhưng đọc tệp bị từ chối trước khi assume role.",
+              "dependsOn": [],
+              "resources": [
+                "+iam-user",
+                "+iam-sandbox",
+                "+iam-role"
+              ],
+              "services": [
+                "IAM",
+                "S3",
+                "STS"
+              ],
+              "guide": "iam-users-groups-roles",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-1"
+            },
+            {
+              "id": "secure-least-privilege",
+              "relatedTopicIds": ["secure-iam", "iam-sts"],
+              "title": "IAM Best Practices & Least Privilege",
+              "strategy": "extend",
+              "subsystem": "A",
+              "activity": "Giới hạn role vào prefix booking",
+              "evidence": "Đọc bookings/sample.json thành công, đọc restricted/sample.json bị từ chối.",
+              "dependsOn": [
+                "secure-iam"
+              ],
+              "resources": [
+                "~iam-role",
+                "~iam-sandbox"
+              ],
+              "services": [
+                "IAM",
+                "S3"
+              ],
+              "guide": "iam-role-prefix",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-2"
+            },
+            {
+              "id": "iam-mfa",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-3",
+              "title": "Multi-Factor Authentication",
+              "strategy": "experiment",
+              "subsystem": "A",
+              "activity": "Đối chiếu phiên có và thiếu MFA",
+              "evidence": "Lưu hai kết quả xác thực từ môi trường thử và giải thích tác động tới quyền gọi API.",
+              "dependsOn": [
+                "secure-iam"
+              ],
+              "resources": [
+                "=iam-user"
+              ],
+              "services": [
+                "IAM",
+                "STS"
+              ]
+            },
+            {
+              "id": "iam-sts",
+              "relatedTopicIds": ["secure-cross-account"],
+              "title": "AWS STS & Temporary Credentials",
+              "strategy": "failure-test",
+              "subsystem": "A",
+              "activity": "Xác nhận danh tính và vòng đời phiên STS",
+              "evidence": "Lưu ARN của caller và phiên, thời điểm hết hạn và kết quả đọc theo prefix.",
+              "dependsOn": [
+                "secure-least-privilege"
+              ],
+              "resources": [
+                "=iam-role",
+                "=iam-sandbox"
+              ],
+              "services": [
+                "IAM",
+                "STS",
+                "S3"
+              ],
+              "guide": "iam-sts-session",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-4"
+            },
+            {
+              "id": "secure-cross-account",
+              "relatedTopicIds": ["iam-sts", "iam-scp"],
+              "title": "Cross-Account Access & Resource Sharing",
+              "strategy": "extend",
+              "subsystem": "A",
+              "activity": "Đọc landing bucket khác tài khoản bằng STS",
+              "evidence": "Role ở Account B cho đọc tệp mẫu, request từ danh tính chưa assume role bị từ chối.",
+              "dependsOn": [
+                "iam-sts"
+              ],
+              "resources": [
+                "=iam-user",
+                "+cross-account-role",
+                "+cross-account-bucket"
+              ],
+              "services": [
+                "IAM",
+                "STS",
+                "S3"
+              ],
+              "guide": "iam-cross-account-s3",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-5"
+            },
+            {
+              "id": "iam-identity-center",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-6",
+              "title": "IAM Identity Center & Control Tower",
+              "strategy": "design",
+              "subsystem": "A",
+              "activity": "Thiết kế phân quyền workforce theo tài khoản",
+              "evidence": "Bảng permission set nêu group, target account và trách nhiệm từng người.",
+              "dependsOn": [
+                "secure-iam"
+              ],
+              "resources": [],
+              "services": [
+                "IAM Identity Center",
+                "Control Tower"
+              ]
+            },
+            {
+              "id": "iam-scp",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-7",
+              "title": "SCPs & AWS Organizations",
+              "strategy": "design",
+              "subsystem": "A",
+              "activity": "Đặt guardrail tách management và workload OU",
+              "evidence": "Ma trận yêu cầu xác định hành động bị chặn và đội chịu trách nhiệm ngoại lệ.",
+              "dependsOn": [
+                "secure-iam"
+              ],
+              "resources": [],
+              "services": [
+                "AWS Organizations",
+                "IAM"
+              ]
+            },
+            {
+              "id": "secure-federation",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-1/1-1-8",
+              "title": "Directory Services & Federation",
+              "strategy": "design",
+              "subsystem": "A",
+              "activity": "Lập trust flow workforce SAML và OIDC",
+              "evidence": "Sơ đồ nêu issuer, audience, role và cách kiểm tra điều kiện trust.",
+              "dependsOn": [
+                "iam-sts"
+              ],
+              "resources": [],
+              "services": [
+                "IAM",
+                "STS"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "secure-workloads",
+          "title": "Secure Workloads and Applications",
+          "topics": [
+            {
+              "id": "secure-vpc",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-1",
+              "title": "VPC Security Architecture",
+              "strategy": "build",
+              "subsystem": "B",
+              "activity": "Tạo VPC tách private và public subnet",
+              "evidence": "Route tables tách rõ hai loại subnet và CIDR không chồng lấn.",
+              "dependsOn": [],
+              "resources": [
+                "+sandbox-vpc"
+              ],
+              "services": [
+                "VPC"
+              ]
+            },
+            {
+              "id": "secure-endpoints",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-2",
+              "title": "Security Groups & Network ACLs",
+              "strategy": "experiment",
+              "subsystem": "B",
+              "activity": "So sánh kiểm soát kết nối stateful và stateless",
+              "evidence": "Bảng kiểm chứng hai chiều của test traffic với rules đã ghi lại.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [
+                "=sandbox-vpc"
+              ],
+              "services": [
+                "VPC"
+              ]
+            },
+            {
+              "id": "vpc-nat-bastion",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-3",
+              "title": "NAT Gateways & Bastion Hosts",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "Chọn đường egress và quản trị private workload",
+              "evidence": "Sơ đồ so sánh managed egress, Session Manager và bastion kèm rủi ro và chi phí.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [
+                "=sandbox-vpc"
+              ],
+              "services": [
+                "VPC",
+                "SSM"
+              ]
+            },
+            {
+              "id": "vpc-segmentation",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-4",
+              "title": "Network Segmentation Strategies",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "Phân vùng ingress, ứng dụng và dữ liệu",
+              "evidence": "Ma trận port/source/destination chỉ ra lưu lượng nào được phép giữa các lớp.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [
+                "=sandbox-vpc"
+              ],
+              "services": [
+                "VPC"
+              ]
+            },
+            {
+              "id": "edge-waf-shield",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-5",
+              "title": "AWS WAF & AWS Shield",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "Đặt lớp bảo vệ edge cho API đặt chỗ",
+              "evidence": "Danh sách rule và ca kiểm thử phân biệt request hợp lệ với request vượt giới hạn.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [],
+              "services": [
+                "AWS WAF",
+                "AWS Shield"
+              ]
+            },
+            {
+              "id": "secure-secrets",
+              "title": "Secrets Manager & Parameter Store",
+              "strategy": "experiment",
+              "subsystem": "C",
+              "activity": "So sánh tham số cấu hình và thông tin bí mật",
+              "evidence": "Bảng bằng chứng dùng giá trị giả lập và chỉ ra quyền đọc tối thiểu cho từng workload.",
+              "dependsOn": [
+                "secure-least-privilege"
+              ],
+              "resources": [],
+              "services": [
+                "Secrets Manager",
+                "SSM"
+              ]
+            },
+            {
+              "id": "vpc-service-endpoints",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-7",
+              "title": "VPC Endpoints",
+              "strategy": "extend",
+              "subsystem": "B",
+              "activity": "Định tuyến S3 từ private subnet",
+              "evidence": "Route table có S3 gateway endpoint và đường đi được xác nhận trong sandbox.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [
+                "~sandbox-vpc"
+              ],
+              "services": [
+                "VPC",
+                "S3"
+              ]
+            },
+            {
+              "id": "vpc-hybrid-security",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-2/1-2-8",
+              "title": "Direct Connect & VPN Security",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "Thiết kế kết nối hybrid cho nguồn dữ liệu văn phòng",
+              "evidence": "Sơ đồ BGP, mã hóa và luồng failover được duyệt bằng checklist.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [],
+              "services": [
+                "Direct Connect",
+                "VPN"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "data-security",
+          "title": "Data Security Controls",
+          "topics": [
+            {
+              "id": "data-at-rest",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-1",
+              "title": "Encryption at Rest",
+              "strategy": "build",
+              "subsystem": "C",
+              "activity": "Tạo data lake mẫu với mã hóa mặc định",
+              "evidence": "S3 báo mã hóa mặc định và đọc được object tổng hợp bằng danh tính được phép.",
+              "dependsOn": [
+                "secure-least-privilege"
+              ],
+              "resources": [
+                "+data-lake"
+              ],
+              "services": [
+                "S3",
+                "IAM"
+              ]
+            },
+            {
+              "id": "data-in-transit",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-2",
+              "title": "Encryption in Transit",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Xác định điểm kết thúc TLS từ client tới dữ liệu",
+              "evidence": "Bảng TLS hop-by-hop và kiểm chứng HTTPS được chấp nhận trên endpoint thử.",
+              "dependsOn": [
+                "data-at-rest"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "TLS",
+                "S3"
+              ]
+            },
+            {
+              "id": "secure-encryption",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-3",
+              "title": "AWS KMS",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Thiết kế SSE-KMS cho dữ liệu thanh toán",
+              "evidence": "Ma trận key policy phân biệt quyền sử dụng khóa và quyền quản trị khóa.",
+              "dependsOn": [
+                "data-at-rest"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "KMS",
+                "S3"
+              ]
+            },
+            {
+              "id": "data-acm",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-4",
+              "title": "AWS Certificate Manager",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Lập kế hoạch certificate cho API và CDN",
+              "evidence": "Quyết định region, DNS validation và quy trình nhận biết chứng chỉ sắp hết hạn.",
+              "dependsOn": [
+                "data-in-transit"
+              ],
+              "resources": [],
+              "services": [
+                "ACM",
+                "CloudFront"
+              ]
+            },
+            {
+              "id": "data-key-rotation",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-5",
+              "title": "Key Rotation & Management",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Đặt lịch quay vòng khóa và kiểm thử đọc dữ liệu cũ",
+              "evidence": "Runbook chỉ ra cách xác minh object cũ vẫn giải mã và khi nào cần re-encrypt.",
+              "dependsOn": [
+                "secure-encryption"
+              ],
+              "resources": [],
+              "services": [
+                "KMS"
+              ]
+            },
+            {
+              "id": "data-classification",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-6",
+              "title": "Data Classification & Compliance",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Phân loại bốn nguồn dữ liệu du lịch",
+              "evidence": "Ma trận vùng dữ liệu, retention và quyền truy cập loại bỏ PII thật khỏi sandbox.",
+              "dependsOn": [
+                "data-at-rest"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3",
+                "Glue"
+              ]
+            },
+            {
+              "id": "data-backup-security",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-1/topic-1-3/1-3-7",
+              "title": "Backup & Replication Security",
+              "strategy": "design",
+              "subsystem": "C",
+              "activity": "Tách quyền sao lưu và khôi phục dữ liệu nhạy cảm",
+              "evidence": "Bảng xác định owner, retention, mã hóa và ca khôi phục denied khi thiếu quyền.",
+              "dependsOn": [
+                "data-at-rest"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "AWS Backup",
+                "S3"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "resilient-architectures",
+      "title": "Design Resilient Architectures",
+      "categories": [
+        {
+          "id": "loosely-coupled",
+          "title": "Scalable and Loosely Coupled Architectures",
+          "topics": [
+            {
+              "id": "resilience-multi-tier",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-1",
+              "title": "Multi-Tier Architecture Patterns",
+              "strategy": "design",
+              "subsystem": "D",
+              "activity": "Phân tầng ứng dụng đặt chỗ và vùng lưu dữ liệu",
+              "evidence": "Sơ đồ phân rõ public API, worker và private storage.",
+              "dependsOn": [
+                "secure-foundation"
+              ],
+              "resources": [
+                "=sandbox-vpc",
+                "=data-lake"
+              ],
+              "services": [
+                "VPC",
+                "API Gateway",
+                "Lambda"
+              ]
+            },
+            {
+              "id": "resilience-microservices",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-2",
+              "title": "Microservices Architecture",
+              "strategy": "design",
+              "subsystem": "D",
+              "activity": "Tách hợp đồng booking, customer và payment",
+              "evidence": "Ba API/event contracts độc lập có owner và idempotency key.",
+              "dependsOn": [
+                "resilience-multi-tier"
+              ],
+              "resources": [],
+              "services": [
+                "API Gateway",
+                "Lambda"
+              ]
+            },
+            {
+              "id": "resilient-events",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-3",
+              "title": "Event-Driven Architecture",
+              "strategy": "design",
+              "subsystem": "E",
+              "activity": "Định nghĩa envelope sự kiện booking",
+              "evidence": "Schema có eventId, phiên bản, timestamp và không chứa PII thật.",
+              "dependsOn": [
+                "resilience-microservices"
+              ],
+              "resources": [],
+              "services": [
+                "EventBridge",
+                "SQS"
+              ]
+            },
+            {
+              "id": "resilient-queues",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-4",
+              "title": "Amazon SQS",
+              "strategy": "build",
+              "subsystem": "E",
+              "activity": "Tạo queue ingestion và hàng đợi lỗi",
+              "evidence": "Message thử tới consumer, message lỗi đi vào DLQ sau số lần nhận đã cấu hình.",
+              "dependsOn": [
+                "resilient-events"
+              ],
+              "resources": [
+                "+ingestion-queue"
+              ],
+              "services": [
+                "SQS"
+              ]
+            },
+            {
+              "id": "resilience-sns",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-5",
+              "title": "Amazon SNS",
+              "strategy": "experiment",
+              "subsystem": "E",
+              "activity": "So sánh fan-out có filter cho booking",
+              "evidence": "Hai đích nhận đúng tập event dựa theo thuộc tính đã chọn.",
+              "dependsOn": [
+                "resilient-queues"
+              ],
+              "resources": [
+                "=ingestion-queue"
+              ],
+              "services": [
+                "SNS",
+                "SQS"
+              ]
+            },
+            {
+              "id": "resilience-eventbridge",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-6",
+              "title": "Amazon EventBridge",
+              "strategy": "extend",
+              "subsystem": "E",
+              "activity": "Route sự kiện bằng quy tắc theo source và detail type",
+              "evidence": "Event hợp lệ vào ingestion queue và event không khớp không tới queue.",
+              "dependsOn": [
+                "resilient-queues"
+              ],
+              "resources": [
+                "~ingestion-queue"
+              ],
+              "services": [
+                "EventBridge",
+                "SQS"
+              ]
+            },
+            {
+              "id": "resilience-step-functions",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-7",
+              "title": "AWS Step Functions",
+              "strategy": "design",
+              "subsystem": "E",
+              "activity": "Mô hình hóa retry và catch trong workflow",
+              "evidence": "Execution trace fixture cho thấy lỗi recoverable được retry và lỗi vĩnh viễn có đích rõ ràng.",
+              "dependsOn": [
+                "resilience-eventbridge"
+              ],
+              "resources": [],
+              "services": [
+                "Step Functions",
+                "Lambda"
+              ]
+            },
+            {
+              "id": "resilience-api-lambda",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-8",
+              "title": "API Gateway & Lambda Integration",
+              "strategy": "build",
+              "subsystem": "D",
+              "activity": "Nhận booking qua HTTP API và lưu event bằng worker",
+              "evidence": "Yêu cầu hợp lệ có eventId và tạo một object landing, bản lặp không nhân bản dữ liệu.",
+              "dependsOn": [
+                "resilient-queues"
+              ],
+              "resources": [
+                "=ingestion-queue",
+                "=data-lake",
+                "+booking-api"
+              ],
+              "services": [
+                "API Gateway",
+                "Lambda",
+                "SQS",
+                "S3"
+              ]
+            },
+            {
+              "id": "resilience-containers",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-1/2-1-9",
+              "title": "Container Services",
+              "strategy": "experiment",
+              "subsystem": "D",
+              "activity": "Chạy worker mẫu local rồi chọn Fargate hoặc Lambda",
+              "evidence": "Cùng fixture cho ra cùng output và bảng giới hạn runtime/chi phí.",
+              "dependsOn": [
+                "resilience-api-lambda"
+              ],
+              "resources": [],
+              "services": [
+                "ECS",
+                "Fargate",
+                "Lambda"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "high-availability",
+          "title": "High Availability & Fault Tolerance",
+          "topics": [
+            {
+              "id": "resilient-compute",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-1",
+              "title": "Multi-AZ Deployments",
+              "strategy": "design",
+              "subsystem": "H",
+              "activity": "Thiết kế đường phục hồi khi một AZ mất",
+              "evidence": "Sơ đồ chỉ rõ lớp nào trải nhiều AZ và thành phần nào cần failover.",
+              "dependsOn": [
+                "resilience-api-lambda"
+              ],
+              "resources": [
+                "=booking-api"
+              ],
+              "services": [
+                "VPC",
+                "ALB",
+                "RDS"
+              ]
+            },
+            {
+              "id": "resilient-regions",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-2",
+              "title": "Multi-Region Architectures",
+              "strategy": "design",
+              "subsystem": "H",
+              "activity": "Đặt điểm failover theo RPO/RTO của doanh nghiệp",
+              "evidence": "Decision record chỉ ra dữ liệu nào replicate, thời gian chuyển vùng và ràng buộc chi phí.",
+              "dependsOn": [
+                "resilient-compute"
+              ],
+              "resources": [],
+              "services": [
+                "Route 53",
+                "S3"
+              ]
+            },
+            {
+              "id": "resilience-asg",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-3",
+              "title": "Auto Scaling Groups & Policies",
+              "strategy": "experiment",
+              "subsystem": "H",
+              "activity": "Mô phỏng target tracking và cooldown",
+              "evidence": "Biểu đồ tải mẫu đối chiếu desired capacity và số lần scale.",
+              "dependsOn": [
+                "resilient-compute"
+              ],
+              "resources": [],
+              "services": [
+                "EC2 Auto Scaling",
+                "CloudWatch"
+              ]
+            },
+            {
+              "id": "resilience-elb",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-4",
+              "title": "Elastic Load Balancing",
+              "strategy": "design",
+              "subsystem": "H",
+              "activity": "Chọn ALB, NLB hoặc GWLB cho ba luồng mạng",
+              "evidence": "Ma trận quyết định dựa trên protocol, health check và nhu cầu giữ địa chỉ nguồn.",
+              "dependsOn": [
+                "resilient-compute"
+              ],
+              "resources": [],
+              "services": [
+                "Elastic Load Balancing"
+              ]
+            },
+            {
+              "id": "resilience-r53-health",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-5",
+              "title": "Route 53 Health Checks & Failover",
+              "strategy": "failure-test",
+              "subsystem": "H",
+              "activity": "Diễn tập healthy/unhealthy endpoint",
+              "evidence": "Hai lần truy vấn với fixture cho thấy endpoint primary và secondary đúng trạng thái.",
+              "dependsOn": [
+                "resilient-regions"
+              ],
+              "resources": [],
+              "services": [
+                "Route 53"
+              ]
+            },
+            {
+              "id": "resilience-r53-routing",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-6",
+              "title": "Route 53 Routing Policies",
+              "strategy": "experiment",
+              "subsystem": "H",
+              "activity": "So sánh weighted, latency và failover routing",
+              "evidence": "Bảng ba chính sách có expected response từ cùng một tập DNS fixture.",
+              "dependsOn": [
+                "resilience-r53-health"
+              ],
+              "resources": [],
+              "services": [
+                "Route 53"
+              ]
+            },
+            {
+              "id": "resilient-storage",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-7",
+              "title": "S3 Cross-Region Replication",
+              "strategy": "design",
+              "subsystem": "H",
+              "activity": "Thiết kế replication và xử lý version/delete marker",
+              "evidence": "Checklist trước khi bật CRR ghi versioning, IAM, region và chi phí nhân bản.",
+              "dependsOn": [
+                "data-backup-security"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "resilient-disaster-recovery",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-8",
+              "title": "Disaster Recovery Strategies",
+              "strategy": "failure-test",
+              "subsystem": "H",
+              "activity": "Diễn tập khôi phục pipeline từ queue và bản sao",
+              "evidence": "Runbook đo thời gian phục hồi bằng fixture và kiểm tra event không bị mất hoặc nhân bản.",
+              "dependsOn": [
+                "resilience-api-lambda"
+              ],
+              "resources": [
+                "=ingestion-queue",
+                "=data-lake"
+              ],
+              "services": [
+                "S3",
+                "SQS"
+              ]
+            },
+            {
+              "id": "resilient-backups",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-2/topic-2-2/2-2-9",
+              "title": "AWS Backup & Recovery",
+              "strategy": "design",
+              "subsystem": "H",
+              "activity": "Lập backup plan và kịch bản restore test",
+              "evidence": "Checklist nêu PITR, retention, owner và tiêu chí dữ liệu bản khôi phục.",
+              "dependsOn": [
+                "resilient-disaster-recovery"
+              ],
+              "resources": [],
+              "services": [
+                "AWS Backup"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "high-performing-architectures",
+      "title": "Design High-Performing Architectures",
+      "categories": [
+        {
+          "id": "high-storage",
+          "title": "High-Performing Storage",
+          "topics": [
+            {
+              "id": "performance-storage",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-1/3-1-1",
+              "title": "S3 Storage Classes & Performance",
+              "strategy": "experiment",
+              "subsystem": "F",
+              "activity": "So sánh đường đọc dữ liệu hot và archive",
+              "evidence": "Bảng ghi latency, phí truy xuất giả lập và lựa chọn tier cho từng nhóm object.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "performance-s3-upload",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-1/3-1-2",
+              "title": "S3 Transfer Acceleration & Multipart Upload",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "So sánh single PUT và multipart với dữ liệu tổng hợp",
+              "evidence": "Đo thời gian trên cùng payload và kiểm tra multipart dang dở được dọn.",
+              "dependsOn": [
+                "performance-storage"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "performance-ebs",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-1/3-1-3",
+              "title": "EBS Volume Types & IOPS",
+              "strategy": "experiment",
+              "subsystem": "F",
+              "activity": "Chọn gp3/io2 từ workload I/O mẫu",
+              "evidence": "Bảng bottleneck so sánh throughput, IOPS và yêu cầu độ bền.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [],
+              "services": [
+                "EBS"
+              ]
+            },
+            {
+              "id": "performance-efs",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-1/3-1-4",
+              "title": "EFS Performance Modes",
+              "strategy": "design",
+              "subsystem": "F",
+              "activity": "Thiết kế shared filesystem cho workload Linux",
+              "evidence": "Quyết định phân biệt throughput mode, access pattern và AZ của client.",
+              "dependsOn": [
+                "performance-ebs"
+              ],
+              "resources": [],
+              "services": [
+                "EFS"
+              ]
+            },
+            {
+              "id": "performance-fsx",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-1/3-1-5",
+              "title": "Amazon FSx",
+              "strategy": "design",
+              "subsystem": "F",
+              "activity": "Chọn filesystem theo giao thức và workload",
+              "evidence": "Bảng so sánh Windows, Lustre và ONTAP với kiến trúc hiện có.",
+              "dependsOn": [
+                "performance-efs"
+              ],
+              "resources": [],
+              "services": [
+                "FSx"
+              ]
+            },
+            {
+              "id": "performance-storage-gateway",
+              "title": "AWS Storage Gateway",
+              "strategy": "design",
+              "subsystem": "F",
+              "activity": "Thiết kế đường chuyển file từ on-premises",
+              "evidence": "Sơ đồ ghi protocol, cache, khả năng khôi phục và băng thông cần thiết.",
+              "dependsOn": [
+                "vpc-hybrid-security"
+              ],
+              "resources": [],
+              "services": [
+                "Storage Gateway",
+                "S3"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "high-compute",
+          "title": "High-Performing Compute",
+          "topics": [
+            {
+              "id": "performance-compute",
+              "title": "EC2 Instance Types & Selection",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "Chọn loại máy từ profile CPU, RAM và mạng",
+              "evidence": "Bảng một cấu hình ứng viên mỗi workload và số liệu làm căn cứ.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [],
+              "services": [
+                "EC2"
+              ]
+            },
+            {
+              "id": "performance-placement",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-2/3-2-2",
+              "title": "EC2 Placement Groups",
+              "strategy": "design",
+              "subsystem": "I",
+              "activity": "Đánh đổi latency và fault isolation",
+              "evidence": "Giải thích cluster, spread và partition phù hợp với ba workload.",
+              "dependsOn": [
+                "performance-compute"
+              ],
+              "resources": [],
+              "services": [
+                "EC2"
+              ]
+            },
+            {
+              "id": "performance-lambda",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-2/3-2-3",
+              "title": "Lambda Performance Optimization",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "So sánh memory và thời gian xử lý booking",
+              "evidence": "Bảng cùng payload báo p95 duration, lỗi và chi phí tương đối.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=booking-api"
+              ],
+              "services": [
+                "Lambda",
+                "CloudWatch"
+              ]
+            },
+            {
+              "id": "performance-scaling",
+              "title": "Auto Scaling Strategies & Triggers",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "Chọn metric scale cho queue worker",
+              "evidence": "So sánh CPU và backlog per worker trên cùng trace để chọn trigger.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=ingestion-queue"
+              ],
+              "services": [
+                "CloudWatch",
+                "Auto Scaling"
+              ]
+            },
+            {
+              "id": "performance-beanstalk",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-2/3-2-5",
+              "title": "Elastic Beanstalk",
+              "strategy": "design",
+              "subsystem": "D",
+              "activity": "Lập phương án deploy web app quản lý bởi nền tảng",
+              "evidence": "Ma trận ownership của app, health check, rolling update và rollback.",
+              "dependsOn": [
+                "performance-compute"
+              ],
+              "resources": [],
+              "services": [
+                "Elastic Beanstalk",
+                "EC2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "high-databases",
+          "title": "High-Performing Databases",
+          "topics": [
+            {
+              "id": "resilient-databases",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-1",
+              "title": "Amazon RDS & Multi-AZ",
+              "strategy": "design",
+              "subsystem": "F",
+              "activity": "Chọn topology RDS theo RTO và tải đọc",
+              "evidence": "Sơ đồ phân read replica và standby kèm kịch bản failover.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [],
+              "services": [
+                "Amazon RDS"
+              ]
+            },
+            {
+              "id": "performance-aurora",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-2",
+              "title": "Aurora & Read Replicas",
+              "strategy": "design",
+              "subsystem": "F",
+              "activity": "Tách đường ghi và đọc báo cáo",
+              "evidence": "Ma trận endpoint writer/reader, failover và replication lag.",
+              "dependsOn": [
+                "resilient-databases"
+              ],
+              "resources": [],
+              "services": [
+                "Aurora"
+              ]
+            },
+            {
+              "id": "performance-database",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-3",
+              "title": "DynamoDB Performance",
+              "strategy": "build",
+              "subsystem": "F",
+              "activity": "Thiết kế bảng booking theo access pattern",
+              "evidence": "Fixture query dùng partition key đúng và chỉ ra hot key bằng số liệu mẫu.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "+booking-index"
+              ],
+              "services": [
+                "DynamoDB"
+              ]
+            },
+            {
+              "id": "performance-dax",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-4",
+              "title": "DynamoDB DAX & Global Tables",
+              "strategy": "design",
+              "subsystem": "I",
+              "activity": "Đánh giá cache và dữ liệu nhiều vùng",
+              "evidence": "So sánh hai nhu cầu latency, consistency và write conflict bằng ma trận.",
+              "dependsOn": [
+                "performance-database"
+              ],
+              "resources": [
+                "=booking-index"
+              ],
+              "services": [
+                "DynamoDB",
+                "DAX"
+              ]
+            },
+            {
+              "id": "performance-caching",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-5",
+              "title": "ElastiCache",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "Đo ảnh hưởng TTL và cache hit với Redis local",
+              "evidence": "Hit rate và số lượt gọi origin được ghi cho ít nhất hai TTL.",
+              "dependsOn": [
+                "performance-database"
+              ],
+              "resources": [
+                "=booking-index"
+              ],
+              "services": [
+                "ElastiCache",
+                "Redis"
+              ]
+            },
+            {
+              "id": "performance-indexing",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-3/3-3-6",
+              "title": "Database Indexing & Optimization",
+              "strategy": "experiment",
+              "subsystem": "F",
+              "activity": "So sánh truy vấn có và thiếu index bằng database local",
+              "evidence": "Query plan và thời gian đo giải thích tác động của index.",
+              "dependsOn": [
+                "resilient-databases"
+              ],
+              "resources": [],
+              "services": [
+                "PostgreSQL",
+                "Amazon RDS"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "high-network",
+          "title": "High-Performing Networking",
+          "topics": [
+            {
+              "id": "performance-peering-transit",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-4/3-4-1",
+              "title": "VPC Peering & Transit Gateway",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "Chọn topology mạng khi số VPC tăng",
+              "evidence": "Bảng tuyến nêu transitivity, CIDR conflict và chi phí theo topology.",
+              "dependsOn": [
+                "secure-vpc"
+              ],
+              "resources": [
+                "=sandbox-vpc"
+              ],
+              "services": [
+                "VPC",
+                "Transit Gateway"
+              ]
+            },
+            {
+              "id": "performance-cloudfront",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-4/3-4-2",
+              "title": "CloudFront CDN",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "Đo cache hit cho tài liệu công khai mẫu",
+              "evidence": "Hai request cùng cache key cho thấy miss rồi hit trên môi trường thử.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [],
+              "services": [
+                "CloudFront",
+                "S3"
+              ]
+            },
+            {
+              "id": "performance-global",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-4/3-4-3",
+              "title": "AWS Global Accelerator",
+              "strategy": "design",
+              "subsystem": "I",
+              "activity": "Chọn CDN hoặc static anycast cho workload toàn cầu",
+              "evidence": "Giải thích hai đường đi và chọn theo protocol, caching và failover.",
+              "dependsOn": [
+                "performance-cloudfront"
+              ],
+              "resources": [],
+              "services": [
+                "Global Accelerator",
+                "CloudFront"
+              ]
+            },
+            {
+              "id": "performance-lb",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-4/3-4-4",
+              "title": "Load Balancer Selection & Configuration",
+              "strategy": "experiment",
+              "subsystem": "I",
+              "activity": "Giả lập ảnh hưởng keep-alive và health checks",
+              "evidence": "Bảng cho thấy thông lượng, latency và lỗi theo cấu hình fixture.",
+              "dependsOn": [
+                "resilience-elb"
+              ],
+              "resources": [],
+              "services": [
+                "Elastic Load Balancing"
+              ]
+            },
+            {
+              "id": "performance-direct-connect",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-4/3-4-5",
+              "title": "AWS Direct Connect",
+              "strategy": "design",
+              "subsystem": "B",
+              "activity": "So sánh băng thông cam kết và VPN dự phòng",
+              "evidence": "Sơ đồ tuyến ghi điều kiện failover và điểm nghẽn truyền dữ liệu.",
+              "dependsOn": [
+                "vpc-hybrid-security"
+              ],
+              "resources": [],
+              "services": [
+                "Direct Connect",
+                "VPN"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "processing",
+          "title": "Data Ingestion & Transformation",
+          "topics": [
+            {
+              "id": "kinesis-ingestion",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-5/3-5-1",
+              "title": "Amazon Kinesis",
+              "strategy": "experiment",
+              "subsystem": "E",
+              "activity": "So sánh stream partition với queue ingestion",
+              "evidence": "Fixture cho thấy ordering cùng partition key và tác động hot partition.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=ingestion-queue"
+              ],
+              "services": [
+                "Kinesis",
+                "SQS"
+              ]
+            },
+            {
+              "id": "performance-datasync",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-5/3-5-2",
+              "title": "DataSync & Transfer Family",
+              "strategy": "design",
+              "subsystem": "E",
+              "activity": "Chọn phương thức nhận file từ đối tác",
+              "evidence": "Bảng kết quả xác định giao thức, lịch truyền và cách phát hiện upload thiếu.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [],
+              "services": [
+                "DataSync",
+                "Transfer Family"
+              ]
+            },
+            {
+              "id": "performance-snow",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-5/3-5-3",
+              "title": "AWS Snow Family",
+              "strategy": "cost",
+              "subsystem": "E",
+              "activity": "So sánh vận chuyển offline và tải online",
+              "evidence": "Decision log nêu khối lượng, thời hạn, throughput và tính khả dụng cần kiểm tra.",
+              "dependsOn": [
+                "performance-datasync"
+              ],
+              "resources": [],
+              "services": [
+                "Snow Family",
+                "S3"
+              ]
+            },
+            {
+              "id": "performance-glue",
+              "title": "AWS Glue ETL",
+              "strategy": "experiment",
+              "subsystem": "G",
+              "activity": "Chuẩn hóa schema và chuyển JSON mẫu sang Parquet",
+              "evidence": "Dataset curated đối chiếu row count, schema version và xử lý record lỗi.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=data-lake",
+                "+curated-data"
+              ],
+              "services": [
+                "AWS Glue",
+                "S3"
+              ]
+            },
+            {
+              "id": "performance-athena",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-5/3-5-5",
+              "title": "Amazon Athena & Redshift",
+              "strategy": "build",
+              "subsystem": "G",
+              "activity": "Truy vấn dữ liệu partition bằng Athena",
+              "evidence": "Cùng kết quả nghiệp vụ, query có partition filter quét ít dữ liệu hơn.",
+              "dependsOn": [
+                "performance-glue"
+              ],
+              "resources": [
+                "=curated-data",
+                "+analytics-query"
+              ],
+              "services": [
+                "Athena",
+                "Glue Data Catalog",
+                "Redshift"
+              ]
+            },
+            {
+              "id": "performance-data-lake",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-3/topic-3-5/3-5-6",
+              "title": "Data Lakes & Analytics",
+              "strategy": "extend",
+              "subsystem": "G",
+              "activity": "Công bố bộ dữ liệu curated có quyền đọc giới hạn",
+              "evidence": "Catalog có schema, owner và một người đọc được phép truy vấn dataset đúng phạm vi.",
+              "dependsOn": [
+                "performance-athena"
+              ],
+              "resources": [
+                "=curated-data",
+                "=analytics-query"
+              ],
+              "services": [
+                "S3",
+                "Athena",
+                "Glue Data Catalog"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cost-optimized-architectures",
+      "title": "Design Cost-Optimized Architectures",
+      "categories": [
+        {
+          "id": "cost-storage",
+          "title": "Cost-Optimized Storage",
+          "topics": [
+            {
+              "id": "cost-storage",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-1/4-1-1",
+              "title": "S3 Storage Class Selection",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Ước tính lưu trữ theo lượt đọc và tuổi dữ liệu",
+              "evidence": "Bảng so sánh tổng phí lưu, truy xuất và thời gian lưu tối thiểu.",
+              "dependsOn": [
+                "data-platform"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "cost-s3-lifecycle",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-1/4-1-2",
+              "title": "S3 Lifecycle Policies",
+              "strategy": "extend",
+              "subsystem": "J",
+              "activity": "Thêm lifecycle rule cho vùng dữ liệu mẫu",
+              "evidence": "Cấu hình rule đúng prefix và bản kiểm tra không áp dụng vào dữ liệu cần giữ.",
+              "dependsOn": [
+                "cost-storage"
+              ],
+              "resources": [
+                "~data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "cost-s3-intelligent",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-1/4-1-3",
+              "title": "S3 Intelligent-Tiering",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Ước tính tier tự động cho traffic bất định",
+              "evidence": "Bảng cho điểm hòa vốn dựa trên số object và lượt truy cập.",
+              "dependsOn": [
+                "cost-storage"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3"
+              ]
+            },
+            {
+              "id": "cost-glacier",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-1/4-1-4",
+              "title": "Glacier & Archive Solutions",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Chọn tier phục hồi theo SLA và chi phí",
+              "evidence": "Phương án cho ba SLA kèm thời gian restore dự kiến.",
+              "dependsOn": [
+                "cost-storage"
+              ],
+              "resources": [
+                "=data-lake"
+              ],
+              "services": [
+                "S3 Glacier"
+              ]
+            },
+            {
+              "id": "cost-data-transfer",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-1/4-1-5",
+              "title": "Data Transfer Cost Optimization",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Tính phí egress cho từng cạnh trong sơ đồ",
+              "evidence": "Bảng theo GB, region/AZ và đường internet, ghi các giả định.",
+              "dependsOn": [
+                "data-platform"
+              ],
+              "resources": [],
+              "services": [
+                "S3",
+                "CloudFront",
+                "VPC"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cost-compute",
+          "title": "Cost-Optimized Compute",
+          "topics": [
+            {
+              "id": "cost-compute",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-2/4-2-1",
+              "title": "EC2 Pricing Models",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "So sánh On-Demand, Reserved và Spot",
+              "evidence": "Cost worksheet cho tải ổn định, tải biến động và batch chịu gián đoạn.",
+              "dependsOn": [
+                "performance-compute"
+              ],
+              "resources": [],
+              "services": [
+                "EC2"
+              ]
+            },
+            {
+              "id": "cost-savings-plans",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-2/4-2-2",
+              "title": "Savings Plans",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Tính ngưỡng cam kết từ usage mẫu",
+              "evidence": "Tính utilization và phần commitment hao hụt ở ba kịch bản.",
+              "dependsOn": [
+                "cost-compute"
+              ],
+              "resources": [],
+              "services": [
+                "Savings Plans"
+              ]
+            },
+            {
+              "id": "cost-right-sizing",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-2/4-2-3",
+              "title": "Right-Sizing Instances",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Right-size theo trace p95 và headroom",
+              "evidence": "Đề xuất cấu hình có trước/sau, chỉ rõ ngưỡng rollback.",
+              "dependsOn": [
+                "performance-compute"
+              ],
+              "resources": [],
+              "services": [
+                "CloudWatch",
+                "Compute Optimizer"
+              ]
+            },
+            {
+              "id": "cost-spot",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-2/4-2-4",
+              "title": "Spot Instances & Interruption Handling",
+              "strategy": "failure-test",
+              "subsystem": "H",
+              "activity": "Diễn tập gián đoạn bằng worker local",
+              "evidence": "Worker xử lý tiếp từ checkpoint và không ghi trùng booking.",
+              "dependsOn": [
+                "resilient-workloads"
+              ],
+              "resources": [
+                "=ingestion-queue"
+              ],
+              "services": [
+                "EC2 Spot",
+                "SQS"
+              ]
+            },
+            {
+              "id": "cost-managed-services",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-2/4-2-5",
+              "title": "Serverless Cost Optimization",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "So sánh memory setting và chi phí mỗi booking",
+              "evidence": "Bảng duration, request volume và chi phí trên 1.000 event mẫu.",
+              "dependsOn": [
+                "performance-lambda"
+              ],
+              "resources": [
+                "=booking-api"
+              ],
+              "services": [
+                "Lambda",
+                "API Gateway"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cost-databases",
+          "title": "Cost-Optimized Databases",
+          "topics": [
+            {
+              "id": "cost-database-engine",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-3/4-3-1",
+              "title": "Database Engine Selection",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Chọn engine cho transaction và analytics",
+              "evidence": "Ma trận chi phí, query patterns và mức vận hành mỗi engine.",
+              "dependsOn": [
+                "data-platform"
+              ],
+              "resources": [],
+              "services": [
+                "RDS",
+                "DynamoDB",
+                "Athena"
+              ]
+            },
+            {
+              "id": "cost-aurora-serverless",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-3/4-3-2",
+              "title": "Aurora Serverless",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Ước tính ACU theo tải gián đoạn",
+              "evidence": "Bảng p95, thời gian idle và chi phí theo vài cấu hình khả thi.",
+              "dependsOn": [
+                "cost-database-engine"
+              ],
+              "resources": [],
+              "services": [
+                "Aurora"
+              ]
+            },
+            {
+              "id": "cost-dynamo-capacity",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-3/4-3-3",
+              "title": "DynamoDB On-Demand vs Provisioned",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Tính điểm hòa vốn request capacity",
+              "evidence": "Bảng RRU/WCU giả định và phương án cho traffic spikes.",
+              "dependsOn": [
+                "performance-database"
+              ],
+              "resources": [
+                "=booking-index"
+              ],
+              "services": [
+                "DynamoDB"
+              ]
+            },
+            {
+              "id": "cost-database-reserved",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-3/4-3-4",
+              "title": "Reserved Capacity for Databases",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Đánh giá khi nào cam kết dung lượng",
+              "evidence": "Worksheet nêu usage ổn định và ngưỡng thiếu/dư capacity.",
+              "dependsOn": [
+                "cost-database-engine"
+              ],
+              "resources": [],
+              "services": [
+                "RDS",
+                "DynamoDB"
+              ]
+            },
+            {
+              "id": "cost-cache-load",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-3/4-3-5",
+              "title": "Caching to Reduce Database Load",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Tính hit rate cần để cache có lợi",
+              "evidence": "Bảng chi phí cache cộng lượt gọi origin ở nhiều TTL.",
+              "dependsOn": [
+                "performance-caching"
+              ],
+              "resources": [],
+              "services": [
+                "ElastiCache",
+                "DynamoDB"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cost-network",
+          "title": "Cost-Optimized Networking",
+          "topics": [
+            {
+              "id": "cost-endpoints",
+              "title": "VPC Endpoint Cost Savings",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "So sánh phí gateway/interface endpoint cho traffic S3",
+              "evidence": "Worksheet ghi chi phí theo GB, giờ và topology.",
+              "dependsOn": [
+                "vpc-service-endpoints"
+              ],
+              "resources": [
+                "=sandbox-vpc"
+              ],
+              "services": [
+                "VPC",
+                "S3"
+              ]
+            },
+            {
+              "id": "cost-nat",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-4/4-4-2",
+              "title": "NAT Gateway Optimization",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "So sánh tập trung egress và NAT theo AZ",
+              "evidence": "Bảng ghi hourly, data processing và inter-AZ theo kịch bản.",
+              "dependsOn": [
+                "cost-endpoints"
+              ],
+              "resources": [],
+              "services": [
+                "VPC",
+                "NAT Gateway"
+              ]
+            },
+            {
+              "id": "cost-cloudfront",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-4/4-4-3",
+              "title": "CloudFront for Data Transfer",
+              "strategy": "cost",
+              "subsystem": "J",
+              "activity": "Ước tính chi phí CDN theo cache hit",
+              "evidence": "Bảng tính vì sao cache hit thay đổi egress của origin.",
+              "dependsOn": [
+                "performance-cloudfront"
+              ],
+              "resources": [],
+              "services": [
+                "CloudFront",
+                "S3"
+              ]
+            },
+            {
+              "id": "cost-monitoring",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-4/4-4-4",
+              "title": "AWS Cost Explorer & Budgets",
+              "strategy": "extend",
+              "subsystem": "J",
+              "activity": "Gắn tag và tạo ngân sách theo project",
+              "evidence": "Chụp thông tin budget, ngưỡng và tag filter đã kiểm tra.",
+              "dependsOn": [
+                "data-platform"
+              ],
+              "resources": [
+                "+budget-guardrails"
+              ],
+              "services": [
+                "AWS Budgets",
+                "Cost Explorer"
+              ]
+            },
+            {
+              "id": "cost-trusted-advisor",
+              "sourceUrl": "https://preporato.com/study-guide/solutions-architect-associate/module-4/topic-4-4/4-4-5",
+              "title": "Trusted Advisor Recommendations",
+              "strategy": "design",
+              "subsystem": "J",
+              "activity": "Phân loại khuyến nghị cần xử lý",
+              "evidence": "Decision log ghi ưu tiên, owner và phương án kiểm tra sau thay đổi.",
+              "dependsOn": [
+                "cost-monitoring"
+              ],
+              "resources": [
+                "=budget-guardrails"
+              ],
+              "services": [
+                "Trusted Advisor"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "integration": [
+    {
+      "id": "secure-foundation",
+      "title": "Secure Enterprise Cloud Foundation",
+      "moduleId": "secure-architectures",
+      "dependsOn": [
+        "iam-sts",
+        "secure-vpc",
+        "data-at-rest"
+      ],
+      "evidence": "Có bằng chứng least privilege, VPC tách vùng và landing storage mã hóa. Cross-account là nhánh mở rộng khi có hai sandbox."
+    },
+    {
+      "id": "resilient-workloads",
+      "title": "Resilient Event-Driven Enterprise Workloads",
+      "moduleId": "resilient-architectures",
+      "dependsOn": [
+        "secure-foundation",
+        "resilience-api-lambda",
+        "resilient-disaster-recovery"
+      ],
+      "evidence": "Booking thử đi từ API qua queue đến landing, có ca DLQ, replay và kiểm tra idempotency."
+    },
+    {
+      "id": "data-platform",
+      "title": "High-Performance Enterprise Data Platform",
+      "moduleId": "high-performing-architectures",
+      "dependsOn": [
+        "resilient-workloads",
+        "performance-data-lake",
+        "performance-lambda"
+      ],
+      "evidence": "Dùng event từ workload cũ để tạo curated dataset và chạy query so sánh lượng scan."
+    },
+    {
+      "id": "cost-optimization",
+      "title": "Enterprise Cloud Cost Optimization",
+      "moduleId": "cost-optimized-architectures",
+      "dependsOn": [
+        "data-platform",
+        "cost-s3-lifecycle",
+        "cost-monitoring"
+      ],
+      "evidence": "Có worksheet trước/sau, quy tắc lifecycle và budget, kiểm tra lại luồng booking."
+    }
+  ],
+  "capstone": {
+    "id": "enterprise-capstone",
+    "title": "Enterprise Multi-Account Data Platform on AWS",
+    "dependsOn": [
+      "secure-foundation",
+      "resilient-workloads",
+      "data-platform",
+      "cost-optimization"
+    ],
+    "evidence": "Có sơ đồ triển khai, trace event, truy vấn analytics, ca lỗi và phục hồi, quyết định chi phí, danh sách tài nguyên và cleanup theo thứ tự phụ thuộc."
+  },
+  "subsystems": [
+    {
+      "id": "A",
+      "title": "Identity & Account Foundation",
+      "contract": "Danh tính sandbox và policy → phiên STS có phạm vi, chứng cứ IAM và quyền account."
+    },
+    {
+      "id": "B",
+      "title": "Secure Networking",
+      "contract": "CIDR và yêu cầu kết nối → VPC, route table, endpoint hoặc quyết định thiết kế."
+    },
+    {
+      "id": "C",
+      "title": "Data Security & Governance",
+      "contract": "Phân loại dữ liệu → bucket riêng, mã hóa, kiểm soát truy cập và retention."
+    },
+    {
+      "id": "D",
+      "title": "Application & API Layer",
+      "contract": "Yêu cầu booking tổng hợp → API, eventId và giao diện vào queue."
+    },
+    {
+      "id": "E",
+      "title": "Event-Driven Data Ingestion",
+      "contract": "Envelope sự kiện → queue/worker, DLQ và landing object có thể replay."
+    },
+    {
+      "id": "F",
+      "title": "Storage & Database Layer",
+      "contract": "Access pattern → object storage và chỉ mục booking có phạm vi."
+    },
+    {
+      "id": "G",
+      "title": "Analytics & Data Processing",
+      "contract": "Landing event → curated dataset, catalog và kết quả truy vấn."
+    },
+    {
+      "id": "H",
+      "title": "Reliability & Disaster Recovery",
+      "contract": "RPO/RTO → runbook phục hồi, trace replay và kết quả kiểm tra idempotency."
+    },
+    {
+      "id": "I",
+      "title": "Performance Engineering",
+      "contract": "Tải chuẩn hóa → p95, throughput và lựa chọn cấu hình có bằng chứng."
+    },
+    {
+      "id": "J",
+      "title": "Cost & Operational Optimization",
+      "contract": "Inventory và usage → budget, lifecycle và bảng so sánh chi phí."
+    }
+  ],
+  "resources": [
+    {
+      "id": "iam-user",
+      "title": "developer-user và developers",
+      "owner": "secure-iam"
+    },
+    {
+      "id": "iam-sandbox",
+      "title": "S3 bucket và fixture IAM",
+      "owner": "secure-iam"
+    },
+    {
+      "id": "iam-role",
+      "title": "S3ReadOnlyRole",
+      "owner": "secure-iam"
+    },
+    {
+      "id": "cross-account-role",
+      "title": "BookingReadFromSource ở Account B",
+      "owner": "secure-cross-account"
+    },
+    {
+      "id": "cross-account-bucket",
+      "title": "S3 bucket fixture ở Account B",
+      "owner": "secure-cross-account"
+    },
+    {
+      "id": "sandbox-vpc",
+      "title": "VPC sandbox, subnet, route table",
+      "owner": "secure-vpc"
+    },
+    {
+      "id": "data-lake",
+      "title": "S3 landing/curated sandbox",
+      "owner": "data-at-rest"
+    },
+    {
+      "id": "ingestion-queue",
+      "title": "SQS ingestion và DLQ",
+      "owner": "resilient-queues"
+    },
+    {
+      "id": "booking-api",
+      "title": "HTTP API và Lambda worker",
+      "owner": "resilience-api-lambda"
+    },
+    {
+      "id": "booking-index",
+      "title": "DynamoDB booking index",
+      "owner": "performance-database"
+    },
+    {
+      "id": "curated-data",
+      "title": "Bộ Parquet và schema curated",
+      "owner": "performance-glue"
+    },
+    {
+      "id": "analytics-query",
+      "title": "Athena query và bảng catalog",
+      "owner": "performance-athena"
+    },
+    {
+      "id": "budget-guardrails",
+      "title": "AWS Budget theo project",
+      "owner": "cost-monitoring"
+    }
+  ]
+}

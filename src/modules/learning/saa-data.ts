@@ -1,5 +1,6 @@
 import { getLearningContent } from "./content-registry";
 import { saaCertificationId } from "../certifications/catalog";
+import type { LabPublication } from "./lab-program-schema";
 
 export type PracticeQuestion = {
   id: string;
@@ -63,6 +64,10 @@ export type LearningLab = {
   moduleCode: string;
   moduleName: string;
   sourceType?: "original" | "community-reference";
+  sourceUrl?: string;
+  journal?: string;
+  journalDate?: string;
+  publication?: LabPublication;
   services: string[];
   region?: string;
   costNote?: string;
@@ -74,6 +79,7 @@ export type LearningLab = {
   steps: string[];
   markdown?: string;
   relatedQuestionIds: string[];
+  english?: Pick<LearningLab, "title" | "objective" | "domain" | "duration" | "scenario" | "steps" | "costNote" | "markdown">;
 };
 
 export const saaLabs = getLearningContent(saaCertificationId).labs;

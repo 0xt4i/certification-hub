@@ -12,6 +12,7 @@ import type { StudyTask } from "./study-plan";
 import { foldSearchText } from "./workspace-navigation";
 import type { NavigationTarget } from "./workspace-navigation";
 import { Button, EmptyState, Icon, ViewHeading } from "@/components/hub-ui";
+import { useUiText, useWebsiteLocale } from "./website-language-context";
 
 export function CertificationsView({ certifications, activeId, onOpen, onEdit, onToggleForm, form, formOpen }: {
   certifications: Certification[];
@@ -22,20 +23,19 @@ export function CertificationsView({ certifications, activeId, onOpen, onEdit, o
   form: ReactNode;
   formOpen: boolean;
 }) {
+  const t = useUiText();
   return <div className="hub-section-stack">
-    <ViewHeading title="Chứng chỉ" actions={<Button variant="primary" icon="plus" aria-expanded={formOpen} onClick={onToggleForm}>Thêm chứng chỉ</Button>}>
-      Quản lý không gian học tập riêng cho từng chứng chỉ.
-    </ViewHeading>
+    <ViewHeading title={t("Chứng chỉ")} actions={<Button variant="primary" icon="plus" aria-expanded={formOpen} onClick={onToggleForm}>{t("Thêm chứng chỉ")}</Button>}>{t("Quản lý không gian học tập riêng cho từng chứng chỉ.")}</ViewHeading>
     {form}
     <div className="hub-panel hub-records">
-      <div className="hub-panel-heading"><div><h2>Chứng chỉ của tôi</h2><p>{certifications.length} chứng chỉ</p></div></div>
+      <div className="hub-panel-heading"><div><h2>{t("Chứng chỉ của tôi")}</h2><p>{certifications.length}{" "}{t("chứng chỉ")}</p></div></div>
       <ul>{certifications.map((item) => <li key={item.id} className="hub-record hub-certification-record">
         <CertificationBadge certificationId={item.id}/>
         <div className="hub-record-copy"><h3>{item.name}</h3><p>{[item.vendor, item.level, item.examCode].filter(Boolean).join(" · ")}</p></div>
-        {item.id === activeId && <span className="hub-tag">Đang học</span>}
+        {item.id === activeId && <span className="hub-tag">{t("Đang học")}</span>}
         <div className="hub-actions">
-          {!item.isBuiltIn && <Button variant="quiet" aria-label={`Sửa ${item.name}`} onClick={() => onEdit(item)}>Sửa</Button>}
-          <Button variant="quiet" aria-label={`Mở ${item.name}`} onClick={() => onOpen(item.id)}>Mở <Icon name="arrow" size={15}/></Button>
+          {!item.isBuiltIn && <Button variant="quiet" aria-label={t("Sửa {0}", item.name)} onClick={() => onEdit(item)}>{t("Sửa")}</Button>}
+          <Button variant="quiet" aria-label={t("Mở {0}", item.name)} onClick={() => onOpen(item.id)}>{t("Mở")}{" "}<Icon name="arrow" size={15}/></Button>
         </div>
       </li>)}</ul>
     </div>
@@ -47,6 +47,7 @@ export function KnowledgeView({ modules, notes, onNavigate }: {
   notes: Record<string, string>;
   onNavigate: (target: NavigationTarget) => void;
 }) {
+  const t = useUiText();
   const [query, setQuery] = useState("");
   const search = foldSearchText(query.trim());
   const sections = modules.map((module) => {
@@ -61,9 +62,9 @@ export function KnowledgeView({ modules, notes, onNavigate }: {
   const lessonCount = sections.reduce((total, section) => total + section.count, 0);
 
   return <div className="hub-section-stack">
-    <ViewHeading title="Kho kiến thức">Tra cứu mục tiêu bài học và ghi chú của chứng chỉ đang học.</ViewHeading>
-    {modules.length ? <section className="hub-panel hub-records" aria-label="Chỉ mục bài học">
-      <div className="hub-panel-heading"><div><h2>Module và bài học</h2><p role="status">{sections.length} module · {lessonCount} bài</p></div><label className="hub-inline-search"><Icon name="search" size={16}/><input type="search" value={query} maxLength={140} onChange={(event) => setQuery(event.target.value)} placeholder="Lọc bài học..." aria-label="Lọc bài học và ghi chú"/></label></div>
+    <ViewHeading title={t("Kho kiến thức")}>{t("Tra cứu mục tiêu bài học và ghi chú của chứng chỉ đang học.")}</ViewHeading>
+    {modules.length ? <section className="hub-panel hub-records" aria-label={t("Chỉ mục bài học")}>
+      <div className="hub-panel-heading"><div><h2>{t("Module và bài học")}</h2><p role="status">{sections.length} module · {lessonCount}{" "}{t("bài")}</p></div><label className="hub-inline-search"><Icon name="search" size={16}/><input type="search" value={query} maxLength={140} onChange={(event) => setQuery(event.target.value)} placeholder={t("Lọc bài học...")} aria-label={t("Lọc bài học và ghi chú")}/></label></div>
       {sections.length ? sections.map(({ module, topics, count }) => (
         <details key={`${module.id}:${search}`} className="knowledge-module" open={Boolean(search)}>
           <summary>
@@ -73,7 +74,7 @@ export function KnowledgeView({ modules, notes, onNavigate }: {
                 <span className="block text-sm font-semibold">{module.title}</span>
                 {module.summary && <span className="knowledge-module-description">{module.summary}</span>}
               </span>
-              <span className="knowledge-module-count">{count} bài</span>
+              <span className="knowledge-module-count">{count}{" "}{t("bài")}</span>
               <Icon name="down" size={16}/>
             </h3>
           </summary>
@@ -82,16 +83,16 @@ export function KnowledgeView({ modules, notes, onNavigate }: {
             <ul>{topic.lessons.map((lesson) => <li key={lesson.id} className="hub-record">
               <div className="hub-record-copy">
                 <h5 className="text-sm font-semibold">{lesson.title}</h5>
-                <p>{lesson.durationMinutes} phút</p>
+                <p>{lesson.durationMinutes}{" "}{t("phút")}</p>
                 <p className="hub-note-excerpt">{notePreview(getLessonNote(notes, lesson.id), lesson.objective)}</p>
               </div>
-              <Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} aria-label={`Mở bài học ${lesson.title}`}>Mở <Icon name="arrow" size={15}/></Button>
+              <Button variant="quiet" onClick={() => onNavigate({ section: "theory", itemId: lesson.id })} aria-label={t("Mở bài học {0}", lesson.title)}>{t("Mở")}{" "}<Icon name="arrow" size={15}/></Button>
             </li>)}</ul>
           </div>)}
-          {!topics.length && <p className="hub-record text-xs text-muted">Module này chưa có bài học.</p>}
+          {!topics.length && <p className="hub-record text-xs text-muted">{t("Module này chưa có bài học.")}</p>}
         </details>
-      )) : <EmptyState icon="search" title="Không tìm thấy bài học">Thử từ khóa khác hoặc xóa bộ lọc.</EmptyState>}
-    </section> : <EmptyState icon="knowledge" title="Kho kiến thức chưa có bài học" action={<Button onClick={() => onNavigate({ section: "theory" })}>Mở lộ trình học</Button>}>Thêm module và bài học để bắt đầu xây kho kiến thức.</EmptyState>}
+      )) : <EmptyState icon="search" title={t("Không tìm thấy bài học")}>{t("Thử từ khóa khác hoặc xóa bộ lọc.")}</EmptyState>}
+    </section> : <EmptyState icon="knowledge" title={t("Kho kiến thức chưa có bài học")} action={<Button onClick={() => onNavigate({ section: "theory" })}>{t("Mở lộ trình học")}</Button>}>{t("Thêm module và bài học để bắt đầu xây kho kiến thức.")}</EmptyState>}
   </div>;
 }
 
@@ -111,6 +112,7 @@ export function FlashcardsView({ cards, selectedId, onSave, onDelete }: {
   onSave: (value: z.infer<typeof flashcardInput>, previous?: Flashcard) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
+  const t = useUiText();
   const [selected, setSelected] = useState(selectedId);
   const [revealed, setRevealed] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -156,26 +158,26 @@ export function FlashcardsView({ cards, selectedId, onSave, onDelete }: {
   }
 
   return <div className="hub-section-stack">
-    <ViewHeading title="Flashcards" actions={<Button variant="primary" icon="plus" disabled={busy} aria-expanded={formOpen} onClick={() => formOpen ? setFormOpen(false) : openForm()}>Thêm thẻ</Button>}>
-      Ghi nhớ kiến thức bằng bộ thẻ của chứng chỉ đang học.
-    </ViewHeading>
-    {error && <p className="hub-alert" role="alert">{error}</p>}
+    <ViewHeading title="Flashcards" actions={<Button variant="primary" icon="plus" disabled={busy} aria-expanded={formOpen} onClick={() => formOpen ? setFormOpen(false) : openForm()}>{t("Thêm thẻ")}</Button>}>{t("Ghi nhớ kiến thức bằng bộ thẻ của chứng chỉ đang học.")}</ViewHeading>
+    {error && <p className="hub-alert" role="alert">{t(error)}</p>}
     {formOpen && <form key={editing?.id ?? "new"} className="hub-panel hub-form" onSubmit={(event) => void save(event)}>
-      <h2>{editing ? "Sửa thẻ" : "Thẻ mới"}</h2>
-      <label>Mặt trước<textarea name="front" rows={2} maxLength={10_000} required defaultValue={editing?.front}/></label>
-      <label>Mặt sau<textarea name="back" rows={3} maxLength={10_000} required defaultValue={editing?.back}/></label>
-      <div className="hub-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu thẻ"}</Button><Button disabled={busy} onClick={() => { setFormOpen(false); setError(""); }}>Hủy</Button></div>
+      <h2>{editing ? t("Sửa thẻ") : t("Thẻ mới")}</h2>
+      <label>{t("Mặt trước")}<textarea name="front" rows={2} maxLength={10_000} required defaultValue={editing?.front}/></label>
+      <label>{t("Mặt sau")}<textarea name="back" rows={3} maxLength={10_000} required defaultValue={editing?.back}/></label>
+      <div className="hub-actions"><Button type="submit" variant="primary" disabled={busy}>{busy ? t("Đang lưu…") : t("Lưu thẻ")}</Button><Button disabled={busy} onClick={() => { setFormOpen(false); setError(""); }}>{t("Hủy")}</Button></div>
     </form>}
-    {current ? <section className="hub-panel hub-flashcard" id={`hub-item-${current.id}`} tabIndex={-1} aria-label="Thẻ đang ôn">
-      <div className="hub-panel-heading"><div><h2>Ôn thẻ</h2><p>{index + 1}/{cards.length} thẻ</p></div><Button variant="quiet" disabled={busy} onClick={() => openForm(current)}>Sửa thẻ</Button></div>
-      <div className="hub-flashcard-content"><span className="hub-tag">{revealed ? "Mặt sau" : "Mặt trước"}</span><p aria-live="polite">{revealed ? current.back : current.front}</p><Button icon="flashcards" onClick={() => setRevealed(!revealed)} aria-pressed={revealed}>{revealed ? "Xem câu hỏi" : "Hiện câu trả lời"}</Button></div>
-      <div className="hub-panel-heading"><Button disabled={index === 0 || busy} onClick={() => move(-1)}>Thẻ trước</Button><Button disabled={index === cards.length - 1 || busy} onClick={() => move(1)}>Thẻ sau</Button></div>
-      <div className="hub-actions hub-flashcard-delete">{confirmDelete ? <><span>Xóa thẻ này?</span><Button disabled={busy} onClick={() => void remove()}>Xác nhận xóa</Button><Button disabled={busy} variant="quiet" onClick={() => setConfirmDelete(false)}>Giữ thẻ</Button></> : <Button variant="quiet" disabled={busy} onClick={() => setConfirmDelete(true)}>Xóa thẻ</Button>}</div>
-    </section> : !formOpen && <EmptyState icon="flashcards" title="Chưa có thẻ ôn tập" action={<Button icon="plus" onClick={() => openForm()}>Tạo thẻ đầu tiên</Button>}>Tạo một câu hỏi ngắn và câu trả lời để tự kiểm tra kiến thức.</EmptyState>}
+    {current ? <section className="hub-panel hub-flashcard" id={`hub-item-${current.id}`} tabIndex={-1} aria-label={t("Thẻ đang ôn")}>
+      <div className="hub-panel-heading"><div><h2>{t("Ôn thẻ")}</h2><p>{index + 1}/{cards.length}{" "}{t("thẻ")}</p></div><Button variant="quiet" disabled={busy} onClick={() => openForm(current)}>{t("Sửa thẻ")}</Button></div>
+      <div className="hub-flashcard-content"><span className="hub-tag">{revealed ? t("Mặt sau") : t("Mặt trước")}</span><p aria-live="polite">{revealed ? current.back : current.front}</p><Button icon="flashcards" onClick={() => setRevealed(!revealed)} aria-pressed={revealed}>{revealed ? t("Xem câu hỏi") : t("Hiện câu trả lời")}</Button></div>
+      <div className="hub-panel-heading"><Button disabled={index === 0 || busy} onClick={() => move(-1)}>{t("Thẻ trước")}</Button><Button disabled={index === cards.length - 1 || busy} onClick={() => move(1)}>{t("Thẻ sau")}</Button></div>
+      <div className="hub-actions hub-flashcard-delete">{confirmDelete ? <><span>{t("Xóa thẻ này?")}</span><Button disabled={busy} onClick={() => void remove()}>{t("Xác nhận xóa")}</Button><Button disabled={busy} variant="quiet" onClick={() => setConfirmDelete(false)}>{t("Giữ thẻ")}</Button></> : <Button variant="quiet" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("Xóa thẻ")}</Button>}</div>
+    </section> : !formOpen && <EmptyState icon="flashcards" title={t("Chưa có thẻ ôn tập")} action={<Button icon="plus" onClick={() => openForm()}>{t("Tạo thẻ đầu tiên")}</Button>}>{t("Tạo một câu hỏi ngắn và câu trả lời để tự kiểm tra kiến thức.")}</EmptyState>}
   </div>;
 }
 
 export function PlannerView({ tasks, onSave }: { tasks: StudyTask[]; onSave: (tasks: StudyTask[]) => Promise<void> }) {
+  const t = useUiText();
+  const locale = useWebsiteLocale();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const orderedTasks = [...tasks].sort((left, right) => Number(left.done) - Number(right.done) || left.date.localeCompare(right.date));
@@ -198,44 +200,45 @@ export function PlannerView({ tasks, onSave }: { tasks: StudyTask[]; onSave: (ta
   }
 
   return <div className="hub-section-stack">
-    <ViewHeading title="Kế hoạch học">Chọn ngày, đặt mục tiêu và theo dõi từng buổi học.</ViewHeading>
-    {error && <p role="alert" className="hub-alert">{error}</p>}
+    <ViewHeading title={t("Kế hoạch học")}>{t("Chọn ngày, đặt mục tiêu và theo dõi từng buổi học.")}</ViewHeading>
+    {error && <p role="alert" className="hub-alert">{t(error)}</p>}
     <form className="hub-panel hub-form hub-plan-form" onSubmit={(event) => void add(event)}>
-      <h2>Thêm buổi học</h2>
-      <label>Nội dung buổi học<input name="title" required maxLength={160} placeholder="Ví dụ: Ôn lại module đầu tiên"/></label>
-      <label>Ngày học<input name="date" type="date" required/></label>
-      <Button type="submit" variant="primary" disabled={busy} icon="plus">{busy ? "Đang lưu…" : "Thêm buổi học"}</Button>
+      <h2>{t("Thêm buổi học")}</h2>
+      <label>{t("Nội dung buổi học")}<input name="title" required maxLength={160} placeholder={t("Ví dụ: Ôn lại module đầu tiên")}/></label>
+      <label>{t("Ngày học")}<input name="date" type="date" required/></label>
+      <Button type="submit" variant="primary" disabled={busy} icon="plus">{busy ? t("Đang lưu…") : t("Thêm buổi học")}</Button>
     </form>
     {orderedTasks.length ? <section className="hub-panel hub-records" aria-labelledby="study-plan-items">
-      <div className="hub-panel-heading"><div><h2 id="study-plan-items">Lịch học</h2><p>{tasks.filter((task) => task.done).length}/{tasks.length} buổi hoàn thành</p></div></div>
+      <div className="hub-panel-heading"><div><h2 id="study-plan-items">{t("Lịch học")}</h2><p>{tasks.filter((task) => task.done).length}/{tasks.length}{" "}{t("buổi hoàn thành")}</p></div></div>
       <ul>{orderedTasks.map((task) => <li className="hub-record" key={task.id} id={`hub-item-${task.id}`} tabIndex={-1}>
-        <input type="checkbox" checked={task.done} disabled={busy} aria-label={`Hoàn thành ${task.title}`} onChange={() => void save(tasks.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))}/>
-        <div className="hub-record-copy"><h3>{task.title}</h3><p><time dateTime={task.date}>{formatStudyDate(task.date)}</time>{task.done ? " · Đã hoàn thành" : ""}</p></div>
-        <Button variant="quiet" disabled={busy} aria-label={`Xóa buổi học ${task.title}`} onClick={() => { if (window.confirm(`Xóa buổi học “${task.title}”?`)) void save(tasks.filter((item) => item.id !== task.id)); }}>Xóa</Button>
+        <input type="checkbox" checked={task.done} disabled={busy} aria-label={t("Hoàn thành {0}", task.title)} onChange={() => void save(tasks.map((item) => item.id === task.id ? { ...item, done: !item.done } : item))}/>
+        <div className="hub-record-copy"><h3>{task.title}</h3><p><time dateTime={task.date}>{formatStudyDate(task.date, locale)}</time>{task.done ? t(" · Đã hoàn thành") : ""}</p></div>
+        <Button variant="quiet" disabled={busy} aria-label={t("Xóa buổi học {0}", task.title)} onClick={() => { if (window.confirm(t("Xóa buổi học “{0}”?", task.title))) void save(tasks.filter((item) => item.id !== task.id)); }}>{t("Xóa")}</Button>
       </li>)}</ul>
-    </section> : <EmptyState icon="planner" title="Lịch học còn trống">Thêm một buổi học để đưa mục tiêu tiếp theo lên trang tổng quan.</EmptyState>}
+    </section> : <EmptyState icon="planner" title={t("Lịch học còn trống")}>{t("Thêm một buổi học để đưa mục tiêu tiếp theo lên trang tổng quan.")}</EmptyState>}
   </div>;
 }
 
 export function AnalyticsView({ progress, history }: { progress: LearningProgress; history: ExamResult[] }) {
+  const t = useUiText();
+  const locale = useWebsiteLocale();
   const metrics = [
-    { label: "Bài học", count: progress.lessons },
     { label: "Lab", count: progress.labs },
     { label: "Câu hỏi đã luyện", count: progress.questions },
   ];
   return <div className="hub-section-stack">
-    <ViewHeading title="Phân tích học tập">Theo dõi hoạt động thực tế đã lưu cho chứng chỉ đang học.</ViewHeading>
+    <ViewHeading title={t("Phân tích học tập")}>{t("Theo dõi hoạt động thực tế đã lưu cho chứng chỉ đang học.")}</ViewHeading>
     <div className="hub-panel hub-analytics">
-      <h2>Tiến độ theo hoạt động</h2>
-      {metrics.map(({ label, count }) => <div className="hub-analytics-meter" key={label}>
-        <div><span>{label}</span><strong>{count.total ? `${count.complete}/${count.total} · ${progressPercent(count)}%` : "Chưa có nội dung"}</strong></div>
-        {count.total > 0 && <progress aria-label={label} value={count.complete} max={count.total}/>}
+      <h2>{t("Tiến độ theo hoạt động")}</h2>
+      {metrics.map(({ label, count }) => <div className="hub-analytics-meter" key={t(label)}>
+        <div><span>{t(label)}</span><strong>{count.total ? `${count.complete}/${count.total} · ${progressPercent(count)}%` : t("Chưa có nội dung")}</strong></div>
+        {count.total > 0 && <progress aria-label={t(label)} value={count.complete} max={count.total}/>}
       </div>)}
     </div>
     {history.length ? <section className="hub-panel hub-records" aria-labelledby="history-title">
-      <div className="hub-panel-heading"><div><h2 id="history-title">Lịch sử thi mô phỏng</h2><p>{history.length} lượt thi</p></div></div>
-      <ul>{history.map((result) => <li key={result.id} className="hub-record"><span className="hub-tile"><Icon name="exam"/></span><div className="hub-record-copy"><h3><time dateTime={result.completedAt}>{new Date(result.completedAt).toLocaleString("vi-VN")}</time></h3><p>{result.correct}/{result.total} câu đúng · Kết quả mô phỏng</p></div><strong className="hub-result-value">{result.percentage}%</strong></li>)}</ul>
-    </section> : <EmptyState icon="analytics" title="Chưa có lượt thi mô phỏng">Lịch sử và điểm sẽ xuất hiện sau khi bạn nộp bài thi thử.</EmptyState>}
+      <div className="hub-panel-heading"><div><h2 id="history-title">{t("Lịch sử thi mô phỏng")}</h2><p>{history.length}{" "}{t("lượt thi")}</p></div></div>
+      <ul>{history.map((result) => <li key={result.id} className="hub-record"><span className="hub-tile"><Icon name="exam"/></span><div className="hub-record-copy"><h3><time dateTime={result.completedAt}>{new Date(result.completedAt).toLocaleString(locale)}</time></h3><p>{result.correct}/{result.total}{" "}{t("câu đúng · Kết quả mô phỏng")}</p></div><strong className="hub-result-value">{result.percentage}%</strong></li>)}</ul>
+    </section> : <EmptyState icon="analytics" title={t("Chưa có lượt thi mô phỏng")}>{t("Lịch sử và điểm sẽ xuất hiện sau khi bạn nộp bài thi thử.")}</EmptyState>}
   </div>;
 }
 
@@ -247,36 +250,32 @@ function subscribeToColorScheme(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export function SettingsView({ theme, questionLanguageControl, pending, onSetTheme, onExport, onImport }: {
+export function SettingsView({ theme, pending, onSetTheme, onExport, onImport }: {
   theme: "light" | "dark" | undefined;
-  questionLanguageControl: ReactNode;
   pending: boolean;
   onSetTheme: (theme: "light" | "dark") => void;
   onExport: () => void;
   onImport: (file: File) => void;
 }) {
+  const t = useUiText();
   const input = useRef<HTMLInputElement>(null);
   const prefersDark = useSyncExternalStore(subscribeToColorScheme, () => window.matchMedia(darkScheme).matches, () => false);
   const effectiveTheme = theme ?? (prefersDark ? "dark" : "light");
   return <div className="hub-section-stack">
-    <ViewHeading title="Cài đặt">Điều chỉnh giao diện và quản lý dữ liệu học tập trên thiết bị.</ViewHeading>
+    <ViewHeading title={t("Cài đặt")}>{t("Điều chỉnh giao diện và quản lý dữ liệu học tập trên thiết bị.")}</ViewHeading>
     <section className="hub-panel hub-settings-panel" aria-labelledby="appearance-title">
-      <div><h2 id="appearance-title">Giao diện</h2><p>Chọn chế độ hiển thị cho không gian học tập.</p></div>
-      <div className="hub-actions"><Button icon="sun" aria-pressed={effectiveTheme === "light"} onClick={() => onSetTheme("light")}>Sáng</Button><Button icon="moon" aria-pressed={effectiveTheme === "dark"} onClick={() => onSetTheme("dark")}>Tối</Button></div>
-    </section>
-    <section className="hub-panel hub-settings-panel" aria-labelledby="question-language-title">
-      <div><h2 id="question-language-title">Hiển thị câu hỏi</h2><p>Tùy chọn áp dụng cho mọi chứng chỉ và được lưu trên trình duyệt này. Câu hỏi hoặc lựa chọn chưa có bản dịch sẽ hiển thị bản gốc.</p></div>
-      {questionLanguageControl}
+      <div><h2 id="appearance-title">{t("Giao diện")}</h2><p>{t("Chọn chế độ hiển thị cho không gian học tập.")}</p></div>
+      <div className="hub-actions"><Button icon="sun" aria-pressed={effectiveTheme === "light"} onClick={() => onSetTheme("light")}>{t("Sáng")}</Button><Button icon="moon" aria-pressed={effectiveTheme === "dark"} onClick={() => onSetTheme("dark")}>{t("Tối")}</Button></div>
     </section>
     <section className="hub-panel hub-settings-panel" aria-labelledby="backup-title">
-      <div><h2 id="backup-title">Sao lưu và khôi phục</h2><p>Dữ liệu đang lưu trong trình duyệt này. Tệp sao lưu có thể chứa tài liệu và ghi chú riêng tư. Khi nhập, các mục hiện có được giữ lại và tiến độ sao lưu có thể điền vào lộ trình chưa bắt đầu.</p></div>
-      <div className="hub-actions"><Button icon="download" disabled={pending} onClick={onExport}>Xuất bản sao lưu</Button><Button icon="upload" disabled={pending} onClick={() => input.current?.click()}>Nhập bản sao lưu</Button></div>
+      <div><h2 id="backup-title">{t("Sao lưu và khôi phục")}</h2><p>{t("Dữ liệu lưu trong trình duyệt này. Tệp sao lưu có thể chứa nhật ký lab, tài liệu và ghi chú riêng tư.")}</p></div>
+      <div className="hub-actions"><Button icon="download" disabled={pending} onClick={onExport}>{t("Xuất bản sao lưu")}</Button><Button icon="upload" disabled={pending} onClick={() => input.current?.click()}>{t("Nhập bản sao lưu")}</Button></div>
       <input ref={input} type="file" accept=".json,application/json" hidden disabled={pending} onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
         if (file) onImport(file);
       }}/>
-      {pending && <p role="status">Đang xử lý bản sao lưu…</p>}
+      {pending && <p role="status">{t("Đang xử lý bản sao lưu…")}</p>}
     </section>
   </div>;
 }
