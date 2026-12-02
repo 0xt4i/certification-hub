@@ -28,17 +28,18 @@ export function buildContentSearchEntries(source: SearchSource, questionLanguage
   const t = (message: string) => translateUi(questionLanguage, message);
   const location = certification ? ` · ${certification.examCode || certification.name}` : "";
   const certificationId = certification?.id;
-  if (source.handsOn) {
+  const labNavigationTitle = source.handsOn?.navigationTitle ?? t("Phòng lab");
+  if (source.handsOn && certificationId) {
     for (const labModule of source.handsOn.modules) {
-      entries.push({ ...labModuleTarget(labModule.id), title: labModule.title,
-        detail: `${t("Thực hành AWS")}${location}`, keywords: [labModule.english?.title, labModule.description].join(" ") });
+      entries.push({ ...labModuleTarget(certificationId, labModule.id), title: labModule.title,
+        detail: `${labNavigationTitle}${location}`, keywords: [labModule.english?.title, labModule.description].join(" ") });
     }
   }
   for (const lab of source.labs) {
     entries.push({ section: "labs", itemId: lab.id, certificationId, title: lab.title,
-      detail: `${t(lab.publication ? "Thực hành AWS" : "Nhật ký lab")}${location}`,
+      detail: `${lab.publication ? labNavigationTitle : t("Nhật ký lab")}${location}`,
       keywords: [...lab.services, lab.english?.title, lab.objective, lab.sourceUrl, lab.publication ? null : lab.journal].join(" ") });
-    if (lab.publication && lab.journal?.trim()) entries.push({ ...labJournalTarget(lab.id),
+    if (certificationId && lab.publication && lab.journal?.trim()) entries.push({ ...labJournalTarget(certificationId, lab.id),
       title: lab.title, detail: `${t("Nhật ký thực hành")}${location}`, keywords: lab.journal });
   }
   for (const question of source.questions) entries.push({

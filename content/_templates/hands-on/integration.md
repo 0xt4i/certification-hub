@@ -1,15 +1,15 @@
 ---
-id: secure-foundation
-title: Nền tảng đám mây doanh nghiệp an toàn
+id: ten-lab-tich-hop
+title: Tên lab tích hợp module
 description: Nêu các kết quả thực hành sẽ được tích hợp.
-moduleId: secure-architectures
+moduleId: thay-bang-id-module
 order: 1000
 type: integration
 difficulty: advanced
 estimatedMinutes: 45
 mode: either
-awsServices: [AWS IAM, Amazon VPC]
-prerequisites: [iam-sts-session, secure-vpc]
+services: []
+prerequisites: [thay-bang-id-lab-trong-module]
 draft: false
 ---
 
@@ -27,4 +27,4 @@ Tích hợp theo thứ tự phụ thuộc và mô tả cách xử lý lỗi gi�
 
 ## Dọn dẹp
 
-Liệt kê resource owner và thứ tự xóa.
+Ghi tài nguyên nào cần xóa, thứ tự xóa và phần nào được dùng tiếp.

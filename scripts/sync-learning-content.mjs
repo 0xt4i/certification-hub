@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSON_SCHEMA, load } from "js-yaml";
 import { z } from "zod";
-import { builtInCertifications, saaCertificationId } from "../src/modules/certifications/catalog.ts";
+import { builtInCertifications } from "../src/modules/certifications/catalog.ts";
 import { readLabProgram } from "./read-lab-program.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -127,7 +127,8 @@ async function readCertification(certificationId) {
   };
 
   const programIds = new Set();
-  const discovered = certificationId === saaCertificationId ? await readLabProgram(directory, {
+  const hasProgram = (await entries(directory)).some((entry) => entry.name === "modules" && entry.isDirectory());
+  const discovered = hasProgram ? await readLabProgram(directory, {
     entries, note, fail, files, documentPath, walk,
     addId(filename, value) {
       const id = idFor(filename, value);

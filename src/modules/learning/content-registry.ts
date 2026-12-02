@@ -33,6 +33,10 @@ const assessments = new Map<string, NonNullable<CertificationLearningContent["as
   [claudeArchitectCertificationId, { examSize: 53, examSizes: [15, 30, 53, 60, 166], durationSeconds: null, shuffleOptions: true, studyModes: true }],
 ]);
 
+export function getLabProgramIds() {
+  return Array.from(published).filter(([, content]) => content.handsOn).map(([id]) => id);
+}
+
 export function getLearningContent(certificationId: string, language?: WebsiteLanguage): CertificationLearningContent {
   const { labs = [], modules = [], handsOn } = published.get(certificationId) ?? {};
   const assessment = assessments.get(certificationId);

@@ -1,56 +1,27 @@
 # Soạn lab SAA-C03 bằng Obsidian
 
-Mở thư mục `content/` của repo bằng **Open folder as vault**. Nội dung SAA xuất bản nằm trong `aws-saa-c03/`. Mọi lab, bài tích hợp và capstone đều lấy nội dung từ `README.md`. Dữ liệu học viên được lưu trên trình duyệt và có thể xuất qua **Cài đặt**.
+Mở [hướng dẫn soạn bài](../content/README.md) để thiết lập vault, tạo lab từ bộ mẫu chung và xem trước trên Certification Hub. Với SAA-C03, tài liệu thực hành nằm trong `content/aws-saa-c03/`.
 
-![Cây thư mục Obsidian cho SAA-C03, vị trí README và ảnh của mỗi lab, bốn moduleId và các bước xuất bản](assets/obsidian-lab-structure.png)
+## Chọn module và bài học nguồn
 
-## Tạo hoặc sửa lab
+Lấy `moduleId` từ trường `id` trong README của module. Dùng `sourceUrl` cho liên kết bài học bên ngoài phù hợp với kỹ năng của lab.
 
-1. Trong `aws-saa-c03/modules/<thu-muc-module>/labs/`, tạo một thư mục cho lab.
-2. Sao chép [template lab](../content/_templates/saa-lab.md) thành `README.md` trong thư mục mới. Các trường YAML ở đầu tệp hiện trong Obsidian Properties.
-3. Đặt `id` bằng slug riêng. Giữ nguyên ID khi đổi tiêu đề hoặc đổi tên thư mục để bookmark, URL và dữ liệu học viên vẫn trỏ đến cùng lab.
-4. Điền `moduleId` giống `id` trong README của module. Dùng `prerequisites` để tham chiếu ID của các lab đã xuất bản. `order` quyết định vị trí trong module.
-5. Giữ `draft: true` khi đang soạn. Đặt `draft: false` khi muốn xuất bản. Draft vẫn cần frontmatter hợp lệ.
-6. Có thể thêm `README.en.md` cùng thư mục với `title`, `description` và nội dung tiếng Anh. Metadata kỹ thuật được đọc từ README chính. Website dùng bản Việt khi thiếu bản Anh.
+| Thư mục | Module ID |
+| --- | --- |
+| [01-secure](../content/aws-saa-c03/modules/01-secure/README.md) | `secure-architectures` |
+| [02-resilient](../content/aws-saa-c03/modules/02-resilient/README.md) | `resilient-architectures` |
+| [03-performance](../content/aws-saa-c03/modules/03-performance/README.md) | `high-performing-architectures` |
+| [04-cost](../content/aws-saa-c03/modules/04-cost/README.md) | `cost-optimized-architectures` |
 
-| Phạm vi | Nơi sửa | Mẫu |
-| --- | --- | --- |
-| Tổng quan module | `modules/<module>/README.md` | [Module](../content/_templates/saa-module.md) |
-| Lab thực hành | `modules/<module>/labs/<lab>/README.md` | [Lab](../content/_templates/saa-lab.md) |
-| Tích hợp module | `modules/<module>/integration/README.md` | [Tích hợp](../content/_templates/saa-integration.md) |
-| Dự án tổng hợp | `capstone/README.md` | [Capstone](../content/_templates/saa-capstone.md) |
-| Quyết định kiến trúc | Ghi trong phần xác nhận hoặc lưu tệp nội bộ của bạn | [ADR](../content/_templates/saa-adr.md) |
+## Ghi rõ cách thực hành trên AWS
 
-`type` nhận `hands-on`, `integration` hoặc `capstone`. `difficulty` nhận `beginner`, `intermediate` hoặc `advanced`. `mode` gợi ý môi trường `sandbox`, `simulation` hoặc `either`. Trường `estimatedMinutes` là số nguyên. `awsServices` và `prerequisites` là danh sách YAML. Có thể thêm `sourceUrl`, `region`, `costNote` và `relatedQuestionIds`.
+- Dùng `services` để liệt kê dịch vụ và công cụ. Các bài cũ dùng `awsServices` vẫn được đọc.
+- Điền `region` và `costNote` khi Region hoặc chi phí ảnh hưởng đến cách làm. Nêu tên tài nguyên tạo mới và cách đối chiếu output mong đợi.
+- Có thể dùng `relatedQuestionIds` để nối với câu hỏi hiện có trong ngân hàng SAA-C03. Giá trị là ID của câu hỏi trong ngân hàng.
+- Sau khi xác nhận kết quả, ghi thứ tự dọn tài nguyên. Có thể lưu [mẫu quyết định kiến trúc](../content/_templates/journal/architecture-decision.md) vào nhật ký để giải thích lựa chọn của bạn.
 
-## Nội dung trong README
+## Bài mẫu đang dùng
 
-- Dùng `##` cho mục lớn và `###` cho mục con. Website tạo mục lục theo thứ tự trong file. Anchor bỏ dấu và dùng dấu gạch ngang, ví dụ `## Dọn dẹp` tạo `#don-dep`.
-- Dùng Markdown links như `[Lab STS](../iam-sts-session/README.md#xac-nhan)`. Liên kết có dấu cách dùng `%20` hoặc bọc đường dẫn trong dấu `<>` theo Markdown.
-- Đặt ảnh PNG, JPEG, WebP hoặc GIF vào `assets/` ngay cạnh README. Chèn bằng `![Sơ đồ phân đoạn](assets/network.png "Hai subnet dưới cùng VPC.")`. Có thể liên kết đến PDF trong `assets/`.
-- Dùng code fence có ngôn ngữ `bash`, `json`, `yaml`, `hcl`, `python` hoặc `typescript`. Website tô màu cú pháp và thêm nút sao chép. Dùng fenced block `mermaid` cho flowchart.
-- Dùng GFM cho bảng và checklist `- [ ]`. Dùng `> [!NOTE]`, `> [!TIP]` hoặc `> [!WARNING]` cho callout.
-- Trong Obsidian, dùng liên kết Markdown và đường dẫn tương đối. Thay `[[Tên note]]` bằng Markdown link hoặc `![[ảnh.png]]` bằng cú pháp ảnh tiêu chuẩn. Build kiểm tra raw HTML, liên kết nội bộ, ảnh, ID, prerequisite, vòng phụ thuộc và prerequisite bắt buộc của capstone.
-
-### Ví dụ sơ đồ
-
-```mermaid
-flowchart LR
-  API["Booking API"] --> Queue["SQS"]
-  Queue --> Worker["Worker"]
-  Worker --> S3["S3 landing"]
-```
-
-## Kiểm tra và xuất bản
-
-```bash
-npm ci
-npm run content:sync
-npm run dev
-```
-
-Mở **Thực hành AWS**, chọn module và mở lab. Sau khi thêm hoặc đổi tệp trong vault, chạy lại `npm run content:sync` rồi tải lại trang. Lệnh in tên tệp và vị trí lỗi liên kết. `npm run build` tạo bản static export trong `out/`. Để mô phỏng GitHub Pages, build với `NEXT_PUBLIC_BASE_PATH=/certification-hub` và phục vụ thư mục xuất tại subpath đó.
-
-Commit các tệp README và assets. Push lên nhánh `main` theo quy trình repo để kích hoạt **Deploy Certification Hub to GitHub Pages**. Theo dõi cả job build và deploy trong tab **Actions**, sau đó mở URL Pages được job trả về. Kiểm tra trực tiếp đường dẫn `/certifications/aws-saa-c03/labs/<id>/` dưới subpath của repo và tải lại trang. Local commit chỉ lưu thay đổi vào Git.
-
-Tài liệu và ảnh đã xuất bản được phục vụ công khai. Đưa credentials, ghi chú riêng và các ảnh chưa lược thông tin nhạy cảm vào nơi lưu trữ riêng. Dùng **Nhật ký thực hành** để lưu bằng chứng cá nhân, ảnh và kết quả mô phỏng trên trình duyệt.
+- [Lab VPC](../content/aws-saa-c03/modules/01-secure/labs/secure-vpc/README.md)
+- [Lab tích hợp module bảo mật](../content/aws-saa-c03/modules/01-secure/integration/README.md)
+- [Capstone có ảnh kiến trúc](../content/aws-saa-c03/capstone/README.md)

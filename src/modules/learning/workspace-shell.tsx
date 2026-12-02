@@ -8,7 +8,6 @@ import { CertificationPicker } from "./certification-picker";
 import { LabLink } from "./lab-link";
 import { labDashboardId, labModuleTarget, labTarget } from "./lab-routes";
 import { useUiText } from "./website-language-context";
-import { saaCertificationId } from "../certifications/catalog";
 
 const portfolioHref = "https://0xt4i.github.io/";
 
@@ -23,10 +22,11 @@ type ShellProps = {
   onThemeChange: () => void;
   children: ReactNode;
   languageControl?: ReactNode;
-  labReader?: { title: string; module?: { id: string; title: string } };
+  labNavigationTitle?: string;
+  labReader?: { certificationId: string; title: string; module?: { id: string; title: string } };
 };
 
-export function WorkspaceShell({ certification, certifications, section, theme, searchEntries, loadOtherSearchEntries, onNavigate, onThemeChange, children, languageControl, labReader }: ShellProps) {
+export function WorkspaceShell({ certification, certifications, section, theme, searchEntries, loadOtherSearchEntries, onNavigate, onThemeChange, children, languageControl, labNavigationTitle, labReader }: ShellProps) {
   const t = useUiText();
   const drawer = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLDialogElement>(null);
@@ -37,7 +37,7 @@ export function WorkspaceShell({ certification, certifications, section, theme, 
   const [otherEntries, setOtherEntries] = useState<SearchEntry[]>([]);
   const [searchStatus, setSearchStatus] = useState<"ready" | "loading" | "incomplete">("ready");
   const currentPage = destinations.find((item) => item.id === section);
-  const pageLabel = (item: (typeof destinations)[number]) => t(item.id === "labs" && certification?.id === saaCertificationId ? "Thực hành AWS" : item.label);
+  const pageLabel = (item: (typeof destinations)[number]) => (item.id === "labs" ? labNavigationTitle : undefined) ?? t(item.label);
   const matches = searchContent([...searchEntries, ...otherEntries], query);
   const inLabReader = Boolean(labReader);
 
@@ -120,10 +120,10 @@ export function WorkspaceShell({ certification, certifications, section, theme, 
         <div className="hub-breadcrumb">
           <Button variant="quiet" className="hub-mobile-menu hub-icon-button" icon="menu" aria-label={t("Mở menu")} aria-haspopup="dialog" onClick={() => drawer.current?.showModal()}/>
           {labReader ? <nav className="hub-lab-breadcrumb" aria-label={t("Đường dẫn lab")}>
-            <LabLink className="hub-lab-crumb-root" target={labTarget(labDashboardId)} onNavigate={navigate}>{certification?.examCode || t("Thực hành AWS")}</LabLink>
+            <LabLink className="hub-lab-crumb-root" target={labTarget(labReader.certificationId, labDashboardId)} onNavigate={navigate}>{certification?.examCode || labNavigationTitle}</LabLink>
             {labReader.module && <>
               <span className="hub-lab-crumb-module" aria-hidden="true"><Icon name="right" size={13}/></span>
-              <LabLink className="hub-lab-crumb-module" target={labModuleTarget(labReader.module.id)} onNavigate={navigate}>{labReader.module.title}</LabLink>
+              <LabLink className="hub-lab-crumb-module" target={labModuleTarget(labReader.certificationId, labReader.module.id)} onNavigate={navigate}>{labReader.module.title}</LabLink>
             </>}
             <span className="hub-lab-crumb-divider" aria-hidden="true"><Icon name="right" size={13}/></span>
             <span className="hub-lab-crumb-current" aria-current="page" title={labReader.title}>{labReader.title}</span>

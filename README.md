@@ -22,9 +22,11 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Theory and labs
+## Author and preview labs
 
-Open [`content/`](content/README.md) as an Obsidian vault. Edit the Markdown for the relevant certification, preview it with `npm run dev`, and commit the source notes to publish them through GitHub Pages.
+Open `content/` as the Obsidian vault and start with the [authoring guide](content/README.md). It covers shared SAA-C03 and CKA templates, local drafts, English translations, images, and the workflow for previewing and publishing labs. The Markdown preview only requires Node.js and npm.
+
+Use **Lab Journal** in the website to record results and attach evidence to an existing lab. Published instructions are edited in the lab's README in the vault.
 
 ## GitHub Pages
 

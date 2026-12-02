@@ -1,7 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Button, Icon } from "@/components/hub-ui";
-import { saaCertificationId } from "../certifications/catalog";
 import { ReturnToQuestion } from "./connection-actions";
 import { getLearningDocumentUrl } from "./content-registry";
 import { labEvidence, labIsComplete, labStatus } from "./lab-progress";
@@ -17,6 +16,9 @@ import type { NavigationTarget } from "./workspace-navigation";
 import { useUiText, WebsiteLanguageContext } from "./website-language-context";
 
 type Props = {
+  certificationId: string;
+  navigationTitle: string;
+  sandboxName?: string;
   lab: LearningLab;
   module?: LabModule;
   groups: { module: LabModule; labs: LearningLab[] }[];
@@ -73,7 +75,7 @@ function findSection(headings: MarkdownHeading[], pattern: RegExp) {
   return headings.find(({ id, nested }) => !nested && pattern.test(id));
 }
 
-export function LabReader({ lab, module, groups, previous, next, allLabs, completed, progress, fragment, onNavigate, onRecord, onPractice, returnToQuestion }: Props) {
+export function LabReader({ certificationId, navigationTitle, sandboxName, lab, module, groups, previous, next, allLabs, completed, progress, fragment, onNavigate, onRecord, onPractice, returnToQuestion }: Props) {
   const t = useUiText();
   const language = useContext(WebsiteLanguageContext);
   const article = useRef<HTMLElement>(null);
@@ -97,7 +99,7 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
   const practiceCount = onPractice(lab.id);
   const type = publication.type === "capstone" ? "Dự án tổng hợp" : publication.type === "integration" ? "Lab tích hợp module" : "Lab thực hành";
   const displayLanguage = language === "en" && lab.english ? "en" : "vi";
-  const activeModule = module ? labModuleTarget(module.id) : labTarget(labDashboardId);
+  const activeModule = module ? labModuleTarget(certificationId, module.id) : labTarget(certificationId, labDashboardId);
 
   async function startPractice() {
     if (starting) return;
@@ -117,13 +119,13 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
     workflow.current?.scrollIntoView({ block: "start" });
   }
 
-  const navigation = <ReaderNavigation groups={groups} module={module} lab={lab} onNavigate={onNavigate}/>;
+  const navigation = <ReaderNavigation certificationId={certificationId} groups={groups} module={module} lab={lab} onNavigate={onNavigate}/>;
   const outline = <Outline headings={headings} current={current} onPractice={openPractice}/>;
 
   return <div className="lab-reader" data-focus={focusMode}>
     <div className="lab-reader-toolbar">
       <LabLink className="lab-back" target={activeModule} onNavigate={onNavigate}>
-        <Icon name="left" size={15}/>{module?.title ?? t("Thực hành AWS")}
+        <Icon name="left" size={15}/>{module?.title ?? navigationTitle}
       </LabLink>
       <Button variant="quiet" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>
         {t(focusMode ? "Thoát chế độ đọc" : "Chế độ đọc tập trung")}
@@ -159,7 +161,7 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
           {lab.costNote && <p className="lab-cost-note" lang={displayLanguage}>{lab.costNote}</p>}
           <div className="lab-resource-links">
             {lab.sourceUrl && <a href={lab.sourceUrl} rel="noreferrer" target="_blank">{t("Mở bài học nguồn")} ↗</a>}
-            <LabLink target={labJournalTarget(lab.id)} onNavigate={onNavigate}>{t("Mở nhật ký thực hành")}</LabLink>
+            <LabLink target={labJournalTarget(certificationId, lab.id)} onNavigate={onNavigate}>{t("Mở nhật ký thực hành")}</LabLink>
             {returnToQuestion && <ReturnToQuestion target={returnToQuestion} onNavigate={onNavigate}/>}
           </div>
         </header>
@@ -180,14 +182,14 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
                 : "Hoàn thành lab bằng cách lưu kết quả tự xác nhận sau khi đáp ứng điều kiện tiên quyết.")}</p>
               <div className="hub-actions">
                 {status === "Chưa bắt đầu" && <Button disabled={starting} onClick={() => void startPractice()}>{t("Đánh dấu đang thực hành")}</Button>}
-                <LabVerification id={lab.id} evidence={saved} blocked={blocked} mode={publication.mode} onRecord={onRecord}/>
+                <LabVerification id={lab.id} evidence={saved} blocked={blocked} mode={publication.mode} sandboxName={sandboxName} onRecord={onRecord}/>
               </div>
             </div>
             {prerequisites.length > 0 && <details className="lab-prerequisites"
               open={blocked ? true : undefined}>
               <summary>{t(unmet.length ? "Còn {0} điều kiện" : "Đủ điều kiện", unmet.length)}</summary>
               <ul>{prerequisites.map((item) => <li key={item.id}>
-                <LabLink target={labTarget(item.id)} onNavigate={onNavigate}>{item.title}</LabLink>
+                <LabLink target={labTarget(certificationId, item.id)} onNavigate={onNavigate}>{item.title}</LabLink>
                 <small>{t(labIsComplete(progress, completed, item) ? "Đã đánh dấu hoàn thành" : "Cần hoàn thành")}</small>
               </li>)}</ul>
             </details>}
@@ -199,7 +201,7 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
           </div>}
         </section>
         <LearningMarkdown labDocument markdown={lab.markdown ?? ""}
-          language={displayLanguage} documentUrl={getLearningDocumentUrl(saaCertificationId, "labs", lab.id, language)}
+          language={displayLanguage} documentUrl={getLearningDocumentUrl(certificationId, "labs", lab.id, language)}
           onNavigate={onNavigate} onOutlineChange={setHeadings}/>
         <div className="lab-document-footer">
           <Button onClick={openPractice} icon="labs">{t("Mở phần thực hành")}</Button>
@@ -208,10 +210,10 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
           </Button>}
         </div>
         <nav className="lab-reader-pagination" aria-label={t("Chuyển lab")}>
-          {previous && <LabLink className="lab-pagination-link" target={labTarget(previous.id)} onNavigate={onNavigate}>
+          {previous && <LabLink className="lab-pagination-link" target={labTarget(certificationId, previous.id)} onNavigate={onNavigate}>
             <small><Icon name="left" size={14}/>{t("Lab trước")}</small><strong>{previous.title}</strong>
           </LabLink>}
-          {next && <LabLink className="lab-pagination-link" target={labTarget(next.id)} onNavigate={onNavigate}>
+          {next && <LabLink className="lab-pagination-link" target={labTarget(certificationId, next.id)} onNavigate={onNavigate}>
             <small>{t("Lab tiếp theo")}<Icon name="right" size={14}/></small><strong>{next.title}</strong>
           </LabLink>}
         </nav>
@@ -220,13 +222,13 @@ export function LabReader({ lab, module, groups, previous, next, allLabs, comple
   </div>;
 }
 
-function ReaderNavigation({ groups, lab, module, onNavigate }: Pick<Props, "groups" | "lab" | "module" | "onNavigate">) {
+function ReaderNavigation({ certificationId, groups, lab, module, onNavigate }: Pick<Props, "certificationId" | "groups" | "lab" | "module" | "onNavigate">) {
   const t = useUiText();
   return <>
     {groups.map((group) => <details key={group.module.id} open={group.module.id === module?.id ? true : undefined}>
       <summary>{group.module.title}</summary>
       <ul>{group.labs.map((item) => <li key={item.id}>
-        <LabLink target={labTarget(item.id)} current={item.id === lab.id} onNavigate={onNavigate}>
+        <LabLink target={labTarget(certificationId, item.id)} current={item.id === lab.id} onNavigate={onNavigate}>
           {item.publication?.type === "integration" && <Icon name="theory" size={13}/>}
           <span>{item.title}</span>
         </LabLink>

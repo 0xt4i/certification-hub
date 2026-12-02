@@ -5,14 +5,16 @@ import { evidenceSchema } from "./lab-progress";
 import type { LabEvidence, LabProgressRecord } from "./lab-progress";
 import { useUiText } from "./website-language-context";
 
-export function LabVerification({ id, evidence, blocked, mode, onRecord }: {
+export function LabVerification({ id, evidence, blocked, mode, sandboxName, onRecord }: {
   id: string;
   evidence?: LabEvidence | null;
   blocked: boolean;
   mode: "sandbox" | "simulation" | "either";
+  sandboxName?: string;
   onRecord: (record: LabProgressRecord) => Promise<void>;
 }) {
   const t = useUiText();
+  const sandbox = sandboxName ?? t("Môi trường thử nghiệm");
   const headingId = useId();
   const descriptionId = useId();
   const modal = useRef<HTMLDialogElement>(null);
@@ -59,13 +61,13 @@ export function LabVerification({ id, evidence, blocked, mode, onRecord }: {
       <header>
         <h2 id={headingId}>{t(evidence ? "Sửa bằng chứng" : "Xác nhận lab")}</h2>
         <p id={descriptionId}>{t("Ghi kết quả bạn đã tự kiểm tra trong môi trường thực tế đã dùng.")}</p>
-        {mode !== "either" && <p className="lab-verification-mode">{t(mode === "sandbox" ? "Hướng dẫn dùng AWS sandbox." : "Hướng dẫn dùng môi trường mô phỏng.")}</p>}
+        {mode !== "either" && <p className="lab-verification-mode">{mode === "sandbox" ? t("Hướng dẫn dùng {0}.", sandbox) : t("Hướng dẫn dùng môi trường mô phỏng.")}</p>}
       </header>
       <form className="hub-form" ref={form} onSubmit={(event) => void save(event)}>
         <label className="hub-form-wide">{t("Môi trường đã dùng")}
           <select name="mode" ref={environmentField} required defaultValue={evidence?.mode ?? ""} disabled={busy}>
             <option value="" disabled>{t("Chọn môi trường đã dùng.")}</option>
-            <option value="sandbox">{t("Tự kiểm tra trên AWS sandbox")}</option>
+            <option value="sandbox">{t("Tự kiểm tra trên {0}", sandbox)}</option>
             <option value="simulation">{t("Mô phỏng hoặc bài thiết kế")}</option>
           </select>
         </label>

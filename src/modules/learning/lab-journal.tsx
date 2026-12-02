@@ -16,7 +16,9 @@ import { formatStudyDate } from "./study-plan";
 import type { NavigationTarget } from "./workspace-navigation";
 import { useUiText, useWebsiteLocale } from "./website-language-context";
 
-export function LabJournalView({ labs, itemId, progress, materials, edits, onSave, onNavigate, onUpload, onLink }: {
+export function LabJournalView({ certificationId, navigationTitle, labs, itemId, progress, materials, edits, onSave, onNavigate, onUpload, onLink }: {
+  certificationId: string;
+  navigationTitle: string;
   labs: LearningLab[];
   itemId?: string;
   progress: LabProgress;
@@ -39,10 +41,10 @@ export function LabJournalView({ labs, itemId, progress, materials, edits, onSav
   const evidence = selected && labEvidence(progress, selected);
   const oldSource = selected && edits.find((edit) => edit.kind === "lab" && edit.id === selected.id);
   return <div className="lab-journal lab-program">
-    <LabLink className="lab-back" target={labTarget(labDashboardId)} onNavigate={onNavigate}><Icon name="left" size={15}/>{t("Thực hành AWS")}</LabLink>
+    <LabLink className="lab-back" target={labTarget(certificationId, labDashboardId)} onNavigate={onNavigate}><Icon name="left" size={15}/>{navigationTitle}</LabLink>
     <ViewHeading title={t("Nhật ký thực hành")}>{t("Lưu thao tác, lệnh đã chạy và kết quả của bạn theo từng lab.")}</ViewHeading>
     <label className="lab-journal-select">{t("Lab liên quan")}
-      <select value={selected?.id ?? ""} onChange={(event) => onNavigate(labJournalTarget(event.currentTarget.value || undefined))}>
+      <select value={selected?.id ?? ""} onChange={(event) => onNavigate(labJournalTarget(certificationId, event.currentTarget.value || undefined))}>
         <option value="">{t("Chọn một lab")}</option>
         {labs.map((lab) => <option key={lab.id} value={lab.id}>{lab.title}</option>)}
       </select>
@@ -50,7 +52,7 @@ export function LabJournalView({ labs, itemId, progress, materials, edits, onSav
     {selected ? <article className="hub-panel lab-journal-entry" id={`hub-item-lab-journal-${selected.id}`} tabIndex={-1}>
       <header>
         <h2>{selected.title}</h2>
-        {selected.publication && <LabLink className="lab-action" target={labTarget(selected.id)} onNavigate={onNavigate}>{t("Mở tài liệu lab")}</LabLink>}
+        {selected.publication && <LabLink className="lab-action" target={labTarget(certificationId, selected.id)} onNavigate={onNavigate}>{t("Mở tài liệu lab")}</LabLink>}
       </header>
       {selected.journalDate && <time dateTime={selected.journalDate}>{formatStudyDate(selected.journalDate, locale)}</time>}
       <JournalEntry key={selected.id} lab={selected} onSave={onSave} onNavigate={onNavigate}/>
@@ -74,7 +76,7 @@ export function LabJournalView({ labs, itemId, progress, materials, edits, onSav
         availableMaterials={materials.filter(({ labId }) => !labId)} onUpload={(input) => onUpload(input, selected.id)}
         onAttach={(id) => onLink(id, selected.id)} onDetach={(id) => onLink(id, undefined, selected.id)}/>
     </article> : recent.length ? <section className="lab-module-list" aria-label={t("Các lab có ghi chép")}>
-      {recent.map((lab) => <LabLink key={lab.id} className="hub-panel lab-journal-row" target={labJournalTarget(lab.id)} onNavigate={onNavigate}>
+      {recent.map((lab) => <LabLink key={lab.id} className="hub-panel lab-journal-row" target={labJournalTarget(certificationId, lab.id)} onNavigate={onNavigate}>
         <span><strong>{lab.title}</strong>{lab.journalDate && <small>{formatStudyDate(lab.journalDate, locale)}</small>}</span><Icon name="right" size={16}/>
       </LabLink>)}
     </section> : <p className="hub-panel lab-journal-empty">{t("Chọn lab để ghi lại buổi thực hành đầu tiên.")}</p>}

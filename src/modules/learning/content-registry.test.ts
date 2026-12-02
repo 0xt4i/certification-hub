@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
+import { ckaCertificationId, claudeArchitectCertificationId, claudeDeveloperCertificationId, claudeDeveloperProfessionalCertificationId, saaCertificationId } from "../certifications/catalog";
 import { getLearningContent, getQuestionBankUrl } from "./content-registry";
 import { labEvidence, labIsComplete, readLabProgress, theoryModuleDone } from "./lab-progress";
-import { labRouteSegments, labRouteTarget, labUrl } from "./lab-routes";
+import { labRouteSegments, labRouteTarget, labTargetForUrl, labUrl } from "./lab-routes";
 import { loadBuiltInQuestionBank, questionBankSchema } from "./question-bank";
 import { randomizeQuestions, restoreExamQuestions } from "./quiz-session";
 import { saaLabs, scoreQuestions } from "./saa-data";
@@ -37,11 +37,31 @@ describe("getLearningContent", () => {
       ["secure-foundation", "resilient-workloads", "data-platform", "cost-optimization"].indexOf(a) -
       ["secure-foundation", "resilient-workloads", "data-platform", "cost-optimization"].indexOf(b)));
     expect(labs.find(({ id }) => id === "iam-role-prefix")?.markdown).toContain("arn:aws:s3:::LAB_BUCKET/bookings/*");
-    expect(labRouteSegments()).toContainEqual(["enterprise-capstone"]);
-    expect(labUrl(labRouteTarget(["iam-sts-session"])!)).toMatch(/\/labs\/iam-sts-session\/$/);
+    expect(labRouteSegments(saaCertificationId)).toContainEqual(["enterprise-capstone"]);
+    expect(labUrl(labRouteTarget(saaCertificationId, ["iam-sts-session"])!)).toMatch(/\/labs\/iam-sts-session\/$/);
     const translated = getLearningContent(saaCertificationId, "en").labs.find(({ id }) => id === "secure-vpc");
     expect(translated?.title).toBe("Secure VPC Design");
     expect(translated?.publication?.englishPath).toMatch(/\/README\.en\.md$/);
+  });
+
+  it("publishes localized CKA lab routes and a performance capstone scoped to CKA", () => {
+    const { handsOn, labs, assessment } = getLearningContent(ckaCertificationId, "en");
+    expect(assessment).toBeUndefined();
+    expect(handsOn?.assessmentFormat).toBe("performance");
+    expect(handsOn?.modules.map(({ examWeight }) => examWeight)).toEqual([25, 15, 20, 10, 30]);
+    expect(labs.every(({ publication }) => publication?.englishPath)).toBe(true);
+    const integrations = labs.filter(({ publication }) => publication?.type === "integration");
+    expect(integrations).toHaveLength(5);
+    const capstone = labs.find(({ publication }) => publication?.type === "capstone");
+    expect(capstone?.publication?.prerequisites).toEqual(expect.arrayContaining(integrations.map(({ id }) => id)));
+    expect(capstone?.publication?.mode).toBe("simulation");
+    const target = labRouteTarget(ckaCertificationId, ["kind-sandbox"]);
+    expect(target?.certificationId).toBe(ckaCertificationId);
+    const url = new URL(labUrl(target!)!, "https://learning.test");
+    expect(url.pathname).toMatch(/\/certifications\/cncf-cka\/labs\/kind-sandbox\/$/);
+    expect(labTargetForUrl(url)).toEqual(target);
+    expect(labRouteTarget(saaCertificationId, ["kind-sandbox"])).toBeUndefined();
+    expect(labRouteTarget(ckaCertificationId, ["secure-vpc"])).toBeUndefined();
   });
 
   it("maps former activity IDs to the same learner evidence and keeps theory separate", () => {

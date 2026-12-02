@@ -16,7 +16,7 @@ import { Dashboard } from "./dashboard";
 import type { LearningProgress } from "./dashboard";
 import { labIsComplete, labProgressKey, labProgressPrefix, readLabProgress } from "./lab-progress";
 import type { LabProgress, LabProgressRecord } from "./lab-progress";
-import { applicationRoot, labDashboardId, labJournalEntry, labJournalId, labModuleId, labTargetForUrl, labUrl, publishedLabId } from "./lab-routes";
+import { applicationRoot, labDashboardId, labJournalEntry, labJournalId, labModuleId, labTarget, labTargetForUrl, labUrl, publishedLabId } from "./lab-routes";
 import { buildLearningConnections } from "./learning-connections";
 import { loadBuiltInQuestionBank } from "./question-bank";
 import { questionLanguageSetting } from "./question-language";
@@ -54,8 +54,6 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
   const [target, setTarget] = useState<NavigationTarget>(initialTarget);
   const { section, itemId, practiceScope, openQuestionReader, returnToQuestion } = target;
   const journalEntry = labJournalEntry(itemId);
-  const showLabJournal = itemId === labJournalId || Boolean(journalEntry ||
-    (itemId && itemId !== labDashboardId && !labModuleId(itemId) && !publishedLabId(itemId) && !itemId.startsWith("hands-on-")));
   const [certifications, setCertifications] = useState<Certification[]>([]);
   const [activeCertificationId, setActiveCertificationId] = useState("");
   const activeId = useRef("");
@@ -114,7 +112,12 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
       connections: buildLearningConnections([], labs, questions, isSaa),
     };
   }, [activeCertificationId, builtInQuestions, contentEdits, importedSaaQuestions, isSaa, language]);
-  const readerLabId = section === "labs" && handsOn ? publishedLabId(itemId) : undefined;
+  const labNavigationTitle = handsOn?.navigationTitle ?? t("Phòng lab");
+  const readerLabId = section === "labs" && handsOn ? publishedLabId(activeCertificationId, itemId) : undefined;
+  const showLabJournal = itemId === labJournalId || Boolean(journalEntry ||
+    (itemId && itemId !== labDashboardId && !labModuleId(itemId) && !readerLabId && !itemId.startsWith("hands-on-")));
+  const performanceCapstone = handsOn?.assessmentFormat === "performance"
+    ? labs.find(({ publication }) => publication?.type === "capstone") : undefined;
   const readerLab = readerLabId ? labs.find(({ id }) => id === readerLabId) : undefined;
   const readerModule = handsOn?.modules.find(({ id }) => id === readerLab?.publication?.moduleId);
   const studyModes = assessment?.studyModes === true;
@@ -192,7 +195,7 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
             return null;
           }),
           certificationRepository.listSettings(contentEditPrefix(activeCertificationId)),
-          activeCertificationId === saaCertificationId ? certificationRepository.listSettings(labProgressPrefix(activeCertificationId)) : [],
+          getLearningContent(activeCertificationId).handsOn ? certificationRepository.listSettings(labProgressPrefix(activeCertificationId)) : [],
         ]);
         if (cancelled || activeId.current !== activeCertificationId) return;
         setBuiltInQuestions(builtInBank ?? []);
@@ -619,9 +622,9 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
   };
 
   const searchEntries: SearchEntry[] = [
-    ...destinations.map(({ id, label }) => ({ section: id, title: t(id === "labs" && handsOn ? "Thực hành AWS" : label), keywords: label, detail: t("Đi đến trang") })),
+    ...destinations.map(({ id, label }) => ({ section: id, title: id === "labs" && handsOn ? labNavigationTitle : t(label), keywords: label, detail: t("Đi đến trang") })),
     ...certifications.map((item): SearchEntry => ({ section: "overview", certificationId: item.id, title: item.name, detail: [item.vendor, item.examCode].filter(Boolean).join(" · ") })),
-    ...(workspaceStatus === "ready" ? buildContentSearchEntries({ labs, handsOn, questions, materials, flashcards, tasks }, language) : []),
+    ...(workspaceStatus === "ready" ? buildContentSearchEntries({ labs, handsOn, questions, materials, flashcards, tasks }, language, activeCertification) : []),
   ];
   const loadOtherSearchEntries = useCallback(() =>
     readCertificationSearchEntries(certifications.filter((item) => item.id !== activeCertificationId), language),
@@ -641,7 +644,8 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
   );
 
   return <WebsiteLanguageContext value={language}><WorkspaceShell certification={activeCertification} certifications={certifications} section={section}
-    labReader={readerLab ? { title: readerLab.title, module: readerModule } : undefined}
+    labNavigationTitle={handsOn ? labNavigationTitle : undefined}
+    labReader={readerLab ? { certificationId: activeCertificationId, title: readerLab.title, module: readerModule } : undefined}
     languageControl={activeCertificationId && <WebsiteLanguageSelect language={language} onChange={changeLanguage}/>}
     theme={theme} searchEntries={searchEntries} loadOtherSearchEntries={loadOtherSearchEntries} onNavigate={navigate} onThemeChange={() => {
     const effectiveTheme = theme ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -659,17 +663,17 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
       : workspaceStatus === "loading" ? <div className="hub-loading" role="status"><span className="hub-tile"><Icon name="logo"/></span><h1 id="hub-view-title" tabIndex={-1}>{t("Đang mở không gian học tập")}</h1><p>{t("Đang đọc dữ liệu lưu trên thiết bị…")}</p></div>
       : workspaceStatus === "error" || !activeCertification ? <div className="hub-section-stack"><ViewHeading title={t("Không thể mở không gian học tập")}>{t("Kiểm tra quyền lưu trữ của trình duyệt rồi tải lại.")}</ViewHeading><div><Button onClick={() => window.location.reload()}>{t("Tải lại")}</Button></div></div>
       : <>
-        {section === "overview" && <Dashboard certification={activeCertification} labs={labs} completedLabIds={effectiveCompleted} progress={progress} tasks={tasks} examQuestionCount={examQuestionCount} examDurationSeconds={examDurationSeconds} recommendedCount={completedLabQuestions.length} hasHandsOn={Boolean(handsOn)} onNavigate={navigate}/>}
+        {section === "overview" && <Dashboard certification={activeCertification} labs={labs} completedLabIds={effectiveCompleted} progress={progress} tasks={tasks} examQuestionCount={examQuestionCount} examDurationSeconds={examDurationSeconds} recommendedCount={completedLabQuestions.length} hasHandsOn={Boolean(handsOn)} performanceCapstone={performanceCapstone} onNavigate={navigate}/>}
         {section === "certifications" && <CertificationsView certifications={certifications} activeId={activeCertificationId} onOpen={(certificationId) => navigate({ section: "overview", certificationId })} onEdit={openCertificationForm} form={certificationForm} formOpen={showCertificationForm && !editingCertification} onToggleForm={() => showCertificationForm && !editingCertification ? setShowCertificationForm(false) : openCertificationForm()}/>}
         {section === "materials" && <div className="hub-section-stack"><ViewHeading title={t("Thư viện tài liệu")}>{t("Tập hợp tệp và liên kết để học lại bất cứ lúc nào.")}</ViewHeading><MaterialLibrary key={activeCertificationId} certification={activeCertification} materials={materials} onAdd={addMaterial} onDelete={deleteMaterial}/></div>}
         {section === "flashcards" && <FlashcardsView key={`${activeCertificationId}:${itemId ?? ""}`} cards={flashcards} selectedId={itemId} onSave={saveFlashcard} onDelete={deleteFlashcard}/>}
         {section === "planner" && (planError ? <div className="hub-section-stack"><ViewHeading title={t("Kế hoạch học")}>{t("Quản lý buổi học của chứng chỉ đang chọn.")}</ViewHeading><p role="alert" className="hub-alert">{t("Dữ liệu kế hoạch đã lưu không hợp lệ. Bản ghi gốc vẫn còn trong thiết bị.")}</p></div> : <PlannerView key={activeCertificationId} tasks={tasks} onSave={savePlan}/>)}
         {section === "analytics" && <AnalyticsView progress={progress} history={examHistory}/>}
         {section === "labs" && (handsOn ? showLabJournal ?
-          <LabJournalView labs={labs} itemId={journalEntry ?? itemId} progress={labProgress}
+          <LabJournalView certificationId={activeCertificationId} navigationTitle={labNavigationTitle} labs={labs} itemId={journalEntry ?? itemId} progress={labProgress}
             materials={materials} edits={contentEdits} onNavigate={navigate} onUpload={addMaterial} onLink={linkLabMaterial}
             onSave={(id, data) => saveContentEdit({ kind: "lab-journal", id, data })}/>
-          : <LabProgramView program={handsOn} examCode={activeCertification.examCode} labs={labs.filter(({ publication }) => publication)}
+          : <LabProgramView certificationId={activeCertificationId} navigationTitle={labNavigationTitle} program={handsOn} examCode={activeCertification.examCode} labs={labs.filter(({ publication }) => publication)}
             itemId={itemId} fragment={target.fragment} completed={completedLabSet} progress={labProgress} onRecord={saveLabProgress} onNavigate={navigate}
             onPractice={(id) => connections.questionsByLab.get(id)?.length ?? 0} returnToQuestion={returnToQuestion}/>
           : <div className="hub-section-stack"><ViewHeading title={t("Nhật ký lab")}>{t("Lưu nguồn học, các bước triển khai, kết quả và điều bạn rút ra.")}</ViewHeading>
@@ -678,7 +682,11 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
             onSaveJournal={(id, data) => saveContentEdit({ kind: "lab-journal", id, data })}
             onNavigate={navigate} onUpload={addMaterial} onLink={linkLabMaterial} toggleLab={(id) => setCompletedLabIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}/>
         </div>)}
-        {section === "practice" && <div className="hub-section-stack question-study-workspace">
+        {(section === "practice" || section === "exam") && performanceCapstone && <div className="hub-section-stack">
+          <ViewHeading title={t("Luyện thi thao tác")}>{t("Làm lab mô phỏng trên cluster thử nghiệm và đối chiếu bằng chứng với checklist. Chấm điểm thao tác tự động chưa được hỗ trợ.")}</ViewHeading>
+          <div><Button variant="primary" onClick={() => navigate(labTarget(activeCertificationId, performanceCapstone.id))}>{t("Mở dự án tổng hợp")}</Button></div>
+        </div>}
+        {section === "practice" && !performanceCapstone && <div className="hub-section-stack question-study-workspace">
           <ViewHeading title={t("Câu hỏi luyện tập")}/>
           <PracticeView key={`${activeCertificationId}:${practiceScope?.kind ?? ""}:${scopedLab?.id ?? itemId ?? ""}`}
             targetQuestionId={itemId} openQuestionReader={openQuestionReader} labs={labs} questions={practiceQuestions} connections={connections} scope={practiceContext}
@@ -687,7 +695,7 @@ export function CertificationHub({ initialTarget = overview }: { initialTarget?:
             bookmarks={studyModes ? { ids: bookmarkedQuestionIds, onToggle: (id) => setBookmarkedQuestionIds((current) =>
               current.includes(id) ? current.filter((item) => item !== id) : [...current, id]) } : undefined} onNavigate={navigate}/>
         </div>}
-        {section === "exam" && <div className="hub-section-stack">
+        {section === "exam" && !performanceCapstone && <div className="hub-section-stack">
           <ViewHeading title={t("Thi thử")}>{t("Làm bài thi mô phỏng và xem lại đáp án sau khi nộp bài.")}</ViewHeading>
           <ExamView key={activeCertificationId} activeCertification={activeCertification} connections={connections} durationSeconds={examStartedAt === null ? examDurationSeconds : examSessionDuration} shuffleOptions={assessment?.shuffleOptions} examQuestionCount={examQuestionCount} examSizes={assessment?.examSizes} examHistory={examHistory} examStartedAt={examStartedAt} examSubmitted={examSubmitted} examQuestions={examQuestions} examAnswers={examAnswers} setExamAnswers={setExamAnswers} markedForReview={markedForReview} setMarkedForReview={setMarkedForReview} startExam={startExam} submitExam={submitExam} resetExam={resetExam} openExamReview={openExamReview} questionAnnotations={questionAnnotations} onNavigate={navigate}/>
         </div>}

@@ -2,6 +2,7 @@ import type { Certification } from "./domain";
 
 export const saaCertificationId = "aws-saa-c03";
 export const aifCertificationId = "aws-aif-c01";
+export const ckaCertificationId = "cncf-cka";
 export const claudeDeveloperCertificationId = "anthropic-ccdv-f";
 export const claudeArchitectCertificationId = "anthropic-ccar-f";
 export const claudeDeveloperProfessionalCertificationId = "anthropic-ccdv-p";
@@ -14,6 +15,15 @@ export const builtInCertifications: Certification[] = [
     examCode: "SAA-C03",
     level: "Associate",
     description: "Thực hành kiến trúc AWS theo module và luyện thi chứng chỉ SAA-C03.",
+    isBuiltIn: true,
+  },
+  {
+    id: ckaCertificationId,
+    vendor: "CNCF / Linux Foundation",
+    name: "Certified Kubernetes Administrator",
+    examCode: "CKA",
+    level: "Intermediate",
+    description: "Thực hành quản trị Kubernetes theo năm nhóm kỹ năng CKA và lưu bằng chứng sau mỗi lab.",
     isBuiltIn: true,
   },
   {

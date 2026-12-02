@@ -23,6 +23,8 @@
 # Obsidian workspace state
 .obsidian/
 /content/**/.trash/
+/content/_drafts/*
+!/content/_drafts/README.md
 
 # production
 /build

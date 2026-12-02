@@ -14,6 +14,8 @@ import { useUiText } from "./website-language-context";
 type Props = {
   itemId?: string;
   fragment?: string;
+  certificationId: string;
+  navigationTitle: string;
   program: LabProgram;
   labs: LearningLab[];
   completed: ReadonlySet<string>;
@@ -26,8 +28,8 @@ type Props = {
 };
 
 export function LabProgramView(props: Props) {
-  const { itemId, program, labs, progress, completed, onNavigate, onRecord } = props;
-  const lab = labs.find(({ id }) => id === publishedLabId(itemId));
+  const { itemId, certificationId, navigationTitle, program, labs, progress, completed, onNavigate, onRecord } = props;
+  const lab = labs.find(({ id }) => id === publishedLabId(certificationId, itemId));
   const labModule = program.modules.find(({ id }) => id === (lab?.publication?.moduleId ?? labModuleId(itemId)));
   if (lab) {
     const groups = program.modules.map((item) => ({
@@ -35,14 +37,15 @@ export function LabProgramView(props: Props) {
     }));
     const sequence = [...groups.flatMap((group) => group.labs), ...labs.filter(({ publication }) => publication?.type === "capstone")];
     const index = sequence.findIndex(({ id }) => id === lab.id);
-    return <LabReader key={lab.id} lab={lab} module={labModule} groups={groups} previous={sequence[index - 1]} next={sequence[index + 1]}
+    return <LabReader key={`${certificationId}:${lab.id}`} certificationId={certificationId} navigationTitle={navigationTitle} sandboxName={program.sandboxName}
+      lab={lab} module={labModule} groups={groups} previous={sequence[index - 1]} next={sequence[index + 1]}
       allLabs={labs} completed={completed} progress={progress} fragment={props.fragment} onNavigate={onNavigate}
       onRecord={onRecord} onPractice={props.onPractice} returnToQuestion={props.returnToQuestion}/>;
   }
   return labModule ? <ModuleLabs {...props} module={labModule}/> : <LabDashboard {...props}/>;
 }
 
-function LabDashboard({ program, examCode, labs, progress, completed, onNavigate, onRecord }: Props) {
+function LabDashboard({ certificationId, navigationTitle, program, examCode, labs, progress, completed, onNavigate, onRecord }: Props) {
   const t = useUiText();
   const capstone = labs.find(({ publication }) => publication?.type === "capstone");
   const candidates = program.modules.flatMap(({ id }) => labs.filter(({ publication }) => publication?.moduleId === id));
@@ -56,7 +59,7 @@ function LabDashboard({ program, examCode, labs, progress, completed, onNavigate
   const totalComplete = candidates.filter(complete).length;
 
   return <div className="lab-program">
-    <ViewHeading title={t("Thực hành AWS")} actions={<LabLink className="lab-action" target={labJournalTarget()} onNavigate={onNavigate}>{t("Nhật ký thực hành")}<Icon name="right" size={15}/></LabLink>}>
+    <ViewHeading title={navigationTitle} actions={<LabLink className="lab-action" target={labJournalTarget(certificationId)} onNavigate={onNavigate}>{t("Nhật ký thực hành")}<Icon name="right" size={15}/></LabLink>}>
       {examCode} · {program.title}
     </ViewHeading>
     <section className="lab-program-summary hub-panel" aria-label={t("Tiến độ thực hành")}>
@@ -64,10 +67,10 @@ function LabDashboard({ program, examCode, labs, progress, completed, onNavigate
         <strong>{t("{0}/{1} lab đã hoàn thành", totalComplete, candidates.length)}</strong>
         <progress value={totalComplete} max={candidates.length} aria-label={t("Tiến độ thực hành")}/>
         <p>{program.description}</p>
-        {program.referenceUrl && <a className="lab-back mt-1" href={program.referenceUrl} target="_blank" rel="noreferrer">{t("Kiến trúc tham chiếu AWS ↗")}</a>}
+        {program.referenceUrl && <a className="lab-back mt-1" href={program.referenceUrl} target="_blank" rel="noreferrer">{t(program.assessmentFormat === "performance" ? "Đề cương chính thức ↗" : "Kiến trúc tham chiếu AWS ↗")}</a>}
       </div>
       {continuation && <div className="lab-continue">
-        <LabLink className="lab-action lab-action--primary" target={labTarget(continuation.id)} onNavigate={onNavigate}
+        <LabLink className="lab-action lab-action--primary" target={labTarget(certificationId, continuation.id)} onNavigate={onNavigate}
           onOpen={progress[`started:${continuation.id}`] ? undefined : () => void onRecord({
             kind: "started", id: continuation.id, startedAt: new Date().toISOString(),
           }).catch(() => {})}>
@@ -80,8 +83,8 @@ function LabDashboard({ program, examCode, labs, progress, completed, onNavigate
       {program.modules.map((module, index) => {
         const rows = labs.filter(({ publication }) => publication?.moduleId === module.id);
         const done = rows.filter(complete).length;
-        return <LabLink key={module.id} className="hub-panel lab-module-card" target={labModuleTarget(module.id)} onNavigate={onNavigate}>
-          <span className="lab-eyebrow">{t("Module {0}", index + 1)}</span>
+        return <LabLink key={module.id} className="hub-panel lab-module-card" target={labModuleTarget(certificationId, module.id)} onNavigate={onNavigate}>
+          <span className="lab-eyebrow">{t("Module {0}", index + 1)}{module.examWeight && ` · ${t("{0}% đề thi", module.examWeight)}`}</span>
           <h2>{module.title}</h2>
           <p>{module.description}</p>
           <span className="lab-card-foot">
@@ -93,17 +96,17 @@ function LabDashboard({ program, examCode, labs, progress, completed, onNavigate
     </div>
     {capstone && <section className="hub-panel lab-capstone-card">
       <div><p className="lab-eyebrow">{t("Dự án tổng hợp")}</p><h2>{capstone.title}</h2><p>{t(labStatus(progress, completed, capstone))}</p></div>
-      <LabLink className="lab-action" target={labTarget(capstone.id)} onNavigate={onNavigate}>{t("Mở dự án tổng hợp")} <Icon name="arrow" size={15}/></LabLink>
+      <LabLink className="lab-action" target={labTarget(certificationId, capstone.id)} onNavigate={onNavigate}>{t("Mở dự án tổng hợp")} <Icon name="arrow" size={15}/></LabLink>
     </section>}
   </div>;
 }
 
-function ModuleLabs({ module, labs, completed, progress, onNavigate, onRecord }: Props & { module: LabModule }) {
+function ModuleLabs({ certificationId, navigationTitle, module, labs, completed, progress, onNavigate, onRecord }: Props & { module: LabModule }) {
   const t = useUiText();
   const studied = theoryModuleDone(progress, module.id);
   const rows = labs.filter(({ publication }) => publication?.moduleId === module.id);
   return <div className="lab-program">
-    <LabLink className="lab-back" target={labTarget(labDashboardId)} onNavigate={onNavigate}><Icon name="left" size={15}/>{t("Thực hành AWS")}</LabLink>
+    <LabLink className="lab-back" target={labTarget(certificationId, labDashboardId)} onNavigate={onNavigate}><Icon name="left" size={15}/>{navigationTitle}</LabLink>
     <ViewHeading title={module.title}>{module.description}</ViewHeading>
     <section className="hub-panel lab-module-intro">
       <LearningMarkdown labDocument markdown={module.markdown} documentUrl={learningAssetRoot + module.documentPath} onNavigate={onNavigate}/>
@@ -123,7 +126,7 @@ function ModuleLabs({ module, labs, completed, progress, onNavigate, onRecord }:
         const done = labIsComplete(progress, completed, lab);
         const action = t(done ? "Xem lại lab" : status === "Chưa bắt đầu" ? "Bắt đầu lab" : "Tiếp tục lab");
         return <article key={lab.id} className="hub-panel lab-list-card-panel" data-integration={type === "integration" || undefined}>
-          <LabLink className="lab-list-card" label={`${lab.title} · ${action}`} target={labTarget(lab.id)} onNavigate={onNavigate}
+          <LabLink className="lab-list-card" label={`${lab.title} · ${action}`} target={labTarget(certificationId, lab.id)} onNavigate={onNavigate}
             onOpen={status === "Chưa bắt đầu" ? () => void onRecord({
               kind: "started", id: lab.id, startedAt: new Date().toISOString(),
             }).catch(() => {}) : undefined}>

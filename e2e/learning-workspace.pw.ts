@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { aifCertificationId, builtInCertifications, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
+import { aifCertificationId, builtInCertifications, ckaCertificationId, claudeArchitectCertificationId, claudeDeveloperCertificationId, saaCertificationId } from "../src/modules/certifications/catalog";
 import architectQuestions from "../public/question-banks/anthropic-ccar-f.json";
 import claudeQuestions from "../public/question-banks/anthropic-ccdv-f.json";
 import { ccdvDefaultBookmarks } from "../src/modules/learning/ccdv-bookmarks";
@@ -458,7 +458,7 @@ test("canceling a browser history certification switch keeps the running exam", 
 test("SAA opens compact module lists and dedicated static docs with diagrams", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 920 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Mở thực hành AWS" }).click();
+  await page.getByRole("button", { name: "Mở phòng lab" }).click();
   await expect(page).toHaveURL(/\/certifications\/aws-saa-c03\/labs\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Thực hành AWS" })).toBeVisible();
   await expect(page.locator(".lab-module-card")).toHaveCount(4);
@@ -503,6 +503,40 @@ test("SAA opens compact module lists and dedicated static docs with diagrams", a
   await page.locator(".lab-document").getByRole("link", { name: "nền tảng bảo mật", exact: true }).click();
   await expect(page).toHaveURL(/\/labs\/secure-foundation\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Nền tảng đám mây doanh nghiệp an toàn" })).toBeVisible();
+});
+
+test("CKA opens its own static labs, switches language and persists verification evidence", async ({ page }) => {
+  await page.goto("/");
+  await chooseCertification(page, ckaCertificationId);
+  await page.getByRole("button", { name: "Mở phòng lab" }).click();
+  await expect(page).toHaveURL(/\/certifications\/cncf-cka\/labs\/$/);
+  await expect(page.getByRole("heading", { name: "Thực hành Kubernetes" })).toBeVisible();
+  await expect(page.locator(".lab-module-card")).toHaveCount(5);
+  await expect(page.locator(".lab-module-card").last()).toContainText("30% đề thi");
+  await page.getByRole("link", { name: "Bắt đầu thực hành" }).click();
+  await expect(page).toHaveURL(/\/certifications\/cncf-cka\/labs\/kind-sandbox\/$/);
+  const language = page.getByRole("combobox", { name: /Ngôn ngữ trang web|Website language/ });
+  await language.selectOption("en");
+  await expect(page.getByRole("heading", { level: 1, name: "Create a kind cluster" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chuẩn bị" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Verification" })).toBeVisible();
+  await language.selectOption("vi");
+  const workflow = page.getByRole("region", { name: "Tiến độ thực hành" });
+  await workflow.getByRole("button", { name: "Thực hành", exact: true }).click();
+  await workflow.getByRole("button", { name: "Xác nhận lab" }).click();
+  const dialog = page.getByRole("dialog", { name: "Xác nhận lab" });
+  await dialog.getByLabel("Môi trường đã dùng").selectOption({ label: "Tự kiểm tra trên cluster thử nghiệm" });
+  await dialog.getByLabel("Kết quả kiểm tra").fill("Hai node Ready, CoreDNS rollout thành công.");
+  await dialog.getByRole("button", { name: "Lưu xác nhận và hoàn thành" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: "Mở nhật ký thực hành" }).click();
+  await expect(page).toHaveURL(/\/cncf-cka\/labs\/journal\/\?lab=kind-sandbox$/);
+  await page.reload();
+  await expect(page.getByText("Hai node Ready, CoreDNS rollout thành công.")).toBeVisible();
+  await page.goto(labRoot);
+  await expect(page.getByRole("heading", { name: "Thực hành AWS" })).toBeVisible();
+  await expect(page.getByText("Hai node Ready, CoreDNS rollout thành công.")).toHaveCount(0);
 });
 
 test("the dedicated IAM reader and journal work on a phone with one language at a time", async ({ page }) => {

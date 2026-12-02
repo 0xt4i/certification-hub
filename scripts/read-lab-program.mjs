@@ -4,7 +4,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import {
-  labProperties, markdownAnchor, moduleProperties, programProperties, translatedLabProperties,
+  labProperties, markdownAnchor, moduleProperties, programProperties, translatedLabProperties, translatedProgramProperties,
 } from "../src/modules/learning/lab-program-schema.ts";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -128,7 +128,7 @@ export async function readLabProgram(directory, helpers) {
       id, title: data.title, objective: data.description, order: data.order, markdown, scenario: "", steps: [],
       trackId: "hands-on", trackName: "Thực hành", moduleCode: module?.id ?? "capstone", moduleName: groupName,
       domain: groupName, ...data.legacyGroup, difficulty: difficulty[data.difficulty], duration: `${data.estimatedMinutes} phút`,
-      services: data.awsServices, relatedQuestionIds: data.relatedQuestionIds,
+      services: data.services ?? data.awsServices, relatedQuestionIds: data.relatedQuestionIds,
       sourceUrl: data.sourceUrl, sourceType: data.sourceType, costNote: data.costNote, region: data.region,
       publication: {
         type, moduleId: data.moduleId, prerequisites: data.prerequisites, estimatedMinutes: data.estimatedMinutes,
@@ -163,7 +163,7 @@ export async function readLabProgram(directory, helpers) {
     }
     await readLab(path.join(folder, "integration"), "integration", labModule);
   }
-  if (modules.length !== 4) fail(programFile, "The AWS hands-on program requires four modules.");
+  if (modules.length === 0) fail(programFile, "The hands-on program requires at least one module.");
   await readLab(path.join(directory, "capstone"), "capstone");
   const byId = new Map(labs.map((lab) => [lab.id, lab]));
   for (const { id, publication } of labs) {
@@ -190,13 +190,13 @@ export async function readLabProgram(directory, helpers) {
       return parent.type === "hands-on" && parent.moduleId === publication.moduleId;
     })) fail(filename, "An integration lab must include a hands-on prerequisite from its module.");
     if (publication.type === "capstone" && !labs.filter((item) => item.publication.type === "integration")
-      .every((item) => publication.prerequisites.includes(item.id))) fail(filename, "The capstone must reference all four integration labs.");
+      .every((item) => publication.prerequisites.includes(item.id))) fail(filename, "The capstone must reference all module integration labs.");
     visiting.delete(id);
     visited.add(id);
   }
   labs.forEach(validateDependencies);
   const localized = path.join(directory, "README.en.md");
-  const english = await isFile(localized) ? (await note(localized, programProperties)).data : undefined;
+  const english = await isFile(localized) ? (await note(localized, translatedProgramProperties)).data : undefined;
   validateLabDocuments(documents, assets, fail);
   return { handsOn: { ...program, english, modules: ordered(modules) }, labs: ordered(labs), labPaths };
 }

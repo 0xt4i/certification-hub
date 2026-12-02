@@ -31,18 +31,25 @@ type DashboardProps = {
   tasks: StudyTask[];
   onNavigate: (target: NavigationTarget) => void;
   hasHandsOn?: boolean;
+  performanceCapstone?: LearningLab;
 };
 
-export function Dashboard({ certification, labs, completedLabIds, progress, examQuestionCount, examDurationSeconds, recommendedCount, tasks, onNavigate, hasHandsOn }: DashboardProps) {
+export function Dashboard({ certification, labs, completedLabIds, progress, examQuestionCount, examDurationSeconds, recommendedCount, tasks, onNavigate, hasHandsOn, performanceCapstone }: DashboardProps) {
   const t = useUiText();
   const locale = useWebsiteLocale();
   const completed = new Set(completedLabIds);
   const nextTask = tasks.filter((task) => !task.done).sort((left, right) => left.date.localeCompare(right.date))[0];
   const percent = progressPercent(progress.labs);
+  const integrationLabs = labs.filter(({ publication }) => publication?.type === "integration");
   const statistics: { icon: IconName; label: string; value: string; detail: string; section: NavigationTarget["section"] }[] = [
     { icon: "labs", label: "Lab đã hoàn thành", value: `${progress.labs.complete}/${progress.labs.total}`, detail: "Bài thực hành", section: "labs" },
-    { icon: "practice", label: "Câu hỏi đã luyện", value: `${progress.questions.complete}/${progress.questions.total}`, detail: "Trong ngân hàng câu hỏi", section: "practice" },
-    { icon: "exam", label: "Điểm thi thử gần nhất", value: progress.lastExamScore === null ? "—" : `${progress.lastExamScore}%`, detail: progress.lastExamScore === null ? "Chưa có lượt thi mô phỏng" : "Kết quả mô phỏng", section: "exam" },
+    ...(performanceCapstone ? [
+      { icon: "practice", label: "Lab tích hợp module", value: `${integrationLabs.filter(({ id }) => completed.has(id)).length}/${integrationLabs.length}`, detail: "Bài thực hành", section: "labs" },
+      { icon: "exam", label: "Diễn tập tổng hợp", value: performanceCapstone.duration, detail: "Mô phỏng tự kiểm tra", section: "exam" },
+    ] as const : [
+      { icon: "practice", label: "Câu hỏi đã luyện", value: `${progress.questions.complete}/${progress.questions.total}`, detail: "Trong ngân hàng câu hỏi", section: "practice" },
+      { icon: "exam", label: "Điểm thi thử gần nhất", value: progress.lastExamScore === null ? "—" : `${progress.lastExamScore}%`, detail: progress.lastExamScore === null ? "Chưa có lượt thi mô phỏng" : "Kết quả mô phỏng", section: "exam" },
+    ] as const),
   ];
 
   return <div className="hub-dashboard">
@@ -54,7 +61,7 @@ export function Dashboard({ certification, labs, completedLabIds, progress, exam
         <h2 id="active-certification-title">{certification.name}</h2>
         <p>{certification.description ? (certification.isBuiltIn ? t(certification.description) : certification.description) : t("Ghi chép thực hành và lưu tài liệu cho chứng chỉ này.")}</p>
         <div className="hub-actions">
-          {hasHandsOn && <Button variant="primary" onClick={() => onNavigate({ section: "labs", itemId: "hands-on" })}>{t("Mở thực hành AWS")}{" "}<Icon name="arrow" size={16}/></Button>}
+          {hasHandsOn && <Button variant="primary" onClick={() => onNavigate({ section: "labs", itemId: "hands-on" })}>{t("Mở phòng lab")}{" "}<Icon name="arrow" size={16}/></Button>}
           <Button variant={hasHandsOn ? "secondary" : "primary"} className={hasHandsOn ? "hub-hero-secondary" : undefined}
             onClick={() => onNavigate({ section: "labs", itemId: hasHandsOn ? "lab-journal" : undefined })}>{t(hasHandsOn ? "Mở nhật ký thực hành" : "Mở nhật ký lab")}{!hasHandsOn && <Icon name="arrow" size={16}/>}</Button>
           {progress.questions.total > 0 && <Button className="hub-hero-secondary" onClick={() => onNavigate({ section: "practice" })}>{t("Mở ngân hàng câu hỏi")}</Button>}
@@ -70,7 +77,7 @@ export function Dashboard({ certification, labs, completedLabIds, progress, exam
     </section>
 
     <section className="hub-stat-grid" aria-label={t("Tóm tắt tiến độ")}>
-      {statistics.map(({ icon, label, value, detail, section }) => <button key={section} type="button" className="hub-stat" onClick={() => onNavigate({ section })}>
+      {statistics.map(({ icon, label, value, detail, section }) => <button key={label} type="button" className="hub-stat" onClick={() => onNavigate({ section })}>
         <span className="hub-stat-top"><span className={`hub-tile hub-tile--${icon}`}><Icon name={icon} size={17}/></span><Icon name="right" size={15}/></span>
         <span className="hub-stat-value">{value}</span><span className="hub-stat-label">{t(label)}</span><span className="hub-stat-detail">{t(detail)}</span>
       </button>)}
@@ -105,8 +112,8 @@ export function Dashboard({ certification, labs, completedLabIds, progress, exam
         </section>
         <section className="hub-panel hub-side-panel" aria-labelledby="dashboard-exam-title">
           <div className="hub-side-title"><span className="hub-tile hub-tile--exam"><Icon name="exam" size={18}/></span><h2 id="dashboard-exam-title">{t("Thi thử mô phỏng")}</h2></div>
-          <p>{examQuestionCount ? t("{0} câu · {1}", examQuestionCount, examDurationSeconds === null ? "Không giới hạn thời gian" : `${examDurationSeconds / 60} phút`) : t("Chưa có bộ câu hỏi mô phỏng cho chứng chỉ này.")}</p>
-          {examQuestionCount > 0 && <Button variant="quiet" onClick={() => onNavigate({ section: "exam" })}>{t("Mở khu vực thi thử")}{" "}<Icon name="arrow" size={15}/></Button>}
+          <p>{performanceCapstone ? t("Thực hành trên cluster và tự đối chiếu kết quả với checklist.") : examQuestionCount ? t("{0} câu · {1}", examQuestionCount, examDurationSeconds === null ? "Không giới hạn thời gian" : `${examDurationSeconds / 60} phút`) : t("Chưa có bộ câu hỏi mô phỏng cho chứng chỉ này.")}</p>
+          {(performanceCapstone || examQuestionCount > 0) && <Button variant="quiet" onClick={() => onNavigate({ section: "exam" })}>{t("Mở khu vực thi thử")}{" "}<Icon name="arrow" size={15}/></Button>}
         </section>
       </div>
     </div>
